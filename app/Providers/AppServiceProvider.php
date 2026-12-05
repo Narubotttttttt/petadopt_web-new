@@ -21,7 +21,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        if (request()->header('x-forwarded-proto') === 'https' || str_contains((string)request()->header('host'), 'trycloudflare.com')) {
+        if (
+            request()->header('x-forwarded-proto') === 'https'
+            || str_contains((string) request()->header('host'), 'trycloudflare.com')
+            || str_contains((string) request()->header('host'), 'vercel.app')
+            || str_contains((string) request()->header('x-forwarded-host'), 'vercel.app')
+        ) {
             \Illuminate\Support\Facades\URL::forceScheme('https');
         }
 

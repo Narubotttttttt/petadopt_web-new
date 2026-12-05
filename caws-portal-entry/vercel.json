@@ -1,9 +1,9 @@
 {
-    "rewrites":  [
-                     {
-                         "destination":  "https://pension-apps-edinburgh-treat.trycloudflare.com/$1",
-                         "source":  "/(.*)"
-                     }
-                 ],
-    "cleanUrls":  true
+    "cleanUrls": true,
+    "rewrites": [
+        {
+            "source": "/(.*)",
+            "destination": "http://72.61.120.95/$1"
+        }
+    ]
 }
