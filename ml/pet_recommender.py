@@ -308,6 +308,7 @@ def _generate_dynamic_reasons_gemini(top_pets: list[dict[str, Any]], adopter_pro
 
     compact_adopter = {
         'home_environment': adopter_profile.get('living_environment', 'apartment'),
+        'apartment_floor': adopter_profile.get('apartment_floor') or 'not_applicable',
         'has_yard': bool(adopter_profile.get('has_yard', False)),
         'yard_type': adopter_profile.get('yard_type', 'none'),
         'activity_level': adopter_profile.get('activity_level', 'moderate'),
@@ -351,7 +352,7 @@ def _generate_dynamic_reasons_gemini(top_pets: list[dict[str, Any]], adopter_pro
         "Tasks:\n"
         "1. For each pet, provide:\n"
         "   - 'reasons': Exactly 3 to 4 distinct, concise compatibility bullet points (each 8 to 16 words) highlighting: (1) space fit, (2) routine alignment and alone-time separation comfort (noting independence vs companionship needs to prevent separation anxiety during the adopter's hours away), (3) temperament alignment, and (4) household dynamics. Write as direct attributes or sentences starting with active verbs or descriptors (e.g. 'Matches your high activity level with an energetic temperament for daily walks.', 'Independent nature allows them to rest comfortably during your work hours without separation stress.', 'Balances high energy with a calm side making it suitable for households with children.', 'Affectionate and social temperament flourishes with your short daily alone hours.'). DO NOT start bullet points with 'Pet no. <id>', 'Pet <id>', 'The pet', or the pet's name/breed label, as the pet's identity is already displayed in the card header above.\n"
-        "   - 'care_tip': 1 realistic pre-adoption care consideration, settling-in decompression tip, or separation anxiety prevention advice (max 15 words).\n"
+        "   - 'care_tip': 1 realistic pre-adoption care consideration, settling-in decompression tip, or separation anxiety prevention advice (max 15 words). If home_environment is apartment and apartment_floor is upper for a cat, mention window/balcony mesh safety or indoor enrichment.\n"
         "   - 'energy_level': Exactly one of 'Calm', 'Moderate', 'Active'\n"
         "   - 'space_fit': Short label (e.g. 'Apartment Friendly', 'Yard Preferred', 'House with Yard', 'Flexible Space')\n"
         "   - 'alone_tolerance': Short label emphasizing independence vs companionship needs (e.g. 'Tolerates 6+ hrs', 'Needs midday check', 'Low separation risk', 'Thrives with company', 'Moderate')\n"
@@ -501,8 +502,13 @@ def _generate_care_tip(pet: dict[str, Any], adopter_profile: dict[str, Any]) -> 
     age_yrs = _parse_age_numeric(pet.get('age', '2 years'))
     hours = str(adopter_profile.get('hours_alone', '4_7')).lower()
     has_kids = bool(adopter_profile.get('has_children', False))
+    living = str(adopter_profile.get('living_environment', 'apartment')).lower()
+    apartment_floor = str(adopter_profile.get('apartment_floor') or '').strip().lower()
+    species = str(pet.get('type', 'dog')).lower()
 
-    if 'Shy' in tags:
+    if species == 'cat' and 'apartment' in living and apartment_floor == 'upper' and 'Energetic' in tags:
+        return "Secure all windows and balconies with safety mesh, and provide tall cat trees indoors."
+    elif 'Shy' in tags:
         return "Allow 2 to 3 days of quiet space in a dedicated room for initial decompression."
     elif 'Energetic' in tags:
         return "Provide 30 to 45 minutes of daily structured play or active walks to channel energy."
@@ -587,6 +593,10 @@ def recommend_pets_with_analysis(pets_data, adopter_profile, top_k=3):
             return [], empty_analysis
         available = filtered
 
+    living_env = str(adopter_profile.get('living_environment', 'apartment')).lower()
+    apartment_floor = str(adopter_profile.get('apartment_floor') or '').strip().lower()
+    adopter_activity = str(adopter_profile.get('activity_level', 'moderate')).lower()
+
     model, feature_cols = _load_model()
     results: list[dict[str, Any]] = []
 
@@ -608,6 +618,19 @@ def recommend_pets_with_analysis(pets_data, adopter_profile, top_k=3):
 
         match_pct = round(min(99.0, max(52.0, (final_metric * 45.0) + 53.0)), 1)
 
+        # Post-model welfare guardrail for upper-floor apartment cats with high energy
+        is_upper_apt_energetic_cat = (
+            species == 'cat'
+            and 'apartment' in living_env
+            and apartment_floor == 'upper'
+            and 'Energetic' in pet_tags_list
+        )
+        if is_upper_apt_energetic_cat:
+            if adopter_activity == 'relaxed':
+                continue
+            if match_pct >= 80.0:
+                match_pct = round(max(80.0, match_pct - 4.0), 1)
+
         # STRICT SAFEGUARD: Enforce 80.0% minimum compatibility threshold.
         # Pets scoring below 80% compatibility must never be recommended.
         if match_pct < 80.0:
@@ -620,8 +643,10 @@ def recommend_pets_with_analysis(pets_data, adopter_profile, top_k=3):
         hours_val = feat_dict.get('hours_alone_per_day', 5.5)
         anxiety = feat_dict.get('anxiety_separation', 2.0)
 
-        # 1. Living Space Fit (based on size, species, and yard access)
-        if species == 'cat' or size_mismatch == 0:
+        # 1. Living Space Fit (based on size, species, floor safety, and yard access)
+        if is_upper_apt_energetic_cat:
+            space_pct = round(min(84.0, max(80.0, match_pct - 3.0)), 0)
+        elif species == 'cat' or size_mismatch == 0:
             space_pct = round(min(98.0, max(82.0, match_pct + (3.0 if has_yard_val else 1.0))), 0)
         else:
             space_pct = round(min(84.0, max(80.0, match_pct - 3.0)), 0)

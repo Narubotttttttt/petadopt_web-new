@@ -135,10 +135,16 @@ class RecommendationApiController extends Controller
                 ], 403);
             }
 
+            $livingEnv = $request->input('living_environment', 'apartment');
+            $apartmentFloor = strtolower((string) $livingEnv) === 'apartment'
+                ? ($request->input('apartment_floor') ?: null)
+                : null;
+
             // Update existing profile, increment revision count, and activate 30-day cooldown
             $saved->update([
                 'preferred_species'     => $request->input('preferred_species', 'any'),
-                'living_environment'    => $request->input('living_environment', 'apartment'),
+                'living_environment'    => $livingEnv,
+                'apartment_floor'       => $apartmentFloor,
                 'has_yard'              => filter_var($request->input('has_yard', false), FILTER_VALIDATE_BOOLEAN),
                 'yard_type'             => $request->input('yard_type'),
                 'activity_level'        => $request->input('activity_level', 'moderate'),
@@ -176,10 +182,16 @@ class RecommendationApiController extends Controller
 
         // Save preferences if user is authenticated and submitted answers for the first time
         if ($user && $hasQuizInPayload && ! $saved) {
+            $livingEnv = $request->input('living_environment', 'apartment');
+            $apartmentFloor = strtolower((string) $livingEnv) === 'apartment'
+                ? ($request->input('apartment_floor') ?: null)
+                : null;
+
             $saved = AdopterCompatibilityProfile::create([
                 'user_id'               => $user->id,
                 'preferred_species'     => $request->input('preferred_species', 'any'),
-                'living_environment'    => $request->input('living_environment', 'apartment'),
+                'living_environment'    => $livingEnv,
+                'apartment_floor'       => $apartmentFloor,
                 'has_yard'              => filter_var($request->input('has_yard', false), FILTER_VALIDATE_BOOLEAN),
                 'yard_type'             => $request->input('yard_type'),
                 'activity_level'        => $request->input('activity_level', 'moderate'),

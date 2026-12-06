@@ -407,6 +407,14 @@
                                             <span class="text-slate-500 dark:text-slate-400">Living Space</span>
                                             <span class="font-extrabold text-slate-800 dark:text-white">{{ $livingSpace }}</span>
                                         </div>
+                                        @if(str_contains(strtolower($quizProfile->living_environment ?? ''), 'apartment') && !empty($quizProfile->apartment_floor))
+                                            <div class="flex items-center justify-between py-1">
+                                                <span class="text-slate-500 dark:text-slate-400">Apartment Floor</span>
+                                                <span class="font-extrabold text-slate-800 dark:text-white">
+                                                    {{ $quizProfile->apartment_floor === 'ground' ? 'Ground Floor' : 'Upper Floor (2nd+ Floor)' }}
+                                                </span>
+                                            </div>
+                                        @endif
                                         <div class="flex items-center justify-between py-1">
                                             <span class="text-slate-500 dark:text-slate-400">Yard Security</span>
                                             <span class="font-bold text-slate-800 dark:text-white inline-flex items-center gap-1.5">

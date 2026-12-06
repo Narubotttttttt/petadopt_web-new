@@ -15,6 +15,7 @@ class AdopterCompatibilityProfile extends Model
         'user_id',
         'preferred_species',
         'living_environment',
+        'apartment_floor',
         'has_yard',
         'yard_type',
         'activity_level',
