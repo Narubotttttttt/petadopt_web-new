@@ -188,6 +188,7 @@ class RoleFeatureSeparationTest extends TestCase
         // Staff can approve adoption application
         $staffApproveResponse = $this->actingAs($this->staff)->patch(route('adoption-applications.update', $app1), [
             'status' => 'approved',
+            'scheduled_at' => now()->addDays(2)->format('Y-m-d H:i'),
             'event_location' => 'CAWS Center',
             'event_notes' => 'Ready for pickup',
         ]);

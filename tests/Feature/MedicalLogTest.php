@@ -531,8 +531,8 @@ class MedicalLogTest extends TestCase
         $this->assertEquals('Review Proof', $vaccineNotif['action_hint']);
         $this->assertEquals('Rabies Vaccine Proof Verification', $vaccineNotif['pet_details'][0]['status_label']);
         $this->assertEquals('Maria Santos uploaded an external vaccination record for Luna (Rabies Vaccine). Verification needed.', $vaccineNotif['message']);
-        $this->assertStringContainsString('/adopters/reports?tab=vet_proofs&verify_log_id=', $vaccineNotif['action_url']);
-        $this->assertStringContainsString('/adopters/reports?tab=vet_proofs&verify_log_id=', $vaccineNotif['url']);
+        $this->assertStringContainsString('/health-welfare-updates?tab=vet_proofs&verify_log_id=', $vaccineNotif['action_url']);
+        $this->assertStringContainsString('/health-welfare-updates?tab=vet_proofs&verify_log_id=', $vaccineNotif['url']);
 
         $admin = User::factory()->create(['role' => 'admin', 'email_verified_at' => now()]);
         $reportPageResponse = $this->actingAs($admin)->get($vaccineNotif['action_url']);

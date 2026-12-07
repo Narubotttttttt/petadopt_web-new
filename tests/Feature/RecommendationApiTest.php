@@ -13,7 +13,7 @@ class RecommendationApiTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_applied_pet_remains_in_recommendations_with_applied_status(): void
+    public function test_applied_pet_is_removed_from_recommendations_without_replacement(): void
     {
         $adopter = User::factory()->create([
             'role' => 'adopter',
@@ -43,7 +43,17 @@ class RecommendationApiTest extends TestCase
         ]);
         $pet2->temperamentTags()->attach($tag);
 
-        // First recommendations request
+        $pet3 = Pet::create([
+            'name'   => 'Bantay',
+            'breed'  => 'Aspin',
+            'color'  => 'Black',
+            'gender' => 'male',
+            'type'   => 'dog',
+            'status' => 'available',
+        ]);
+        $pet3->temperamentTags()->attach($tag);
+
+        // First recommendations request (top 3 slots)
         $response1 = $this->actingAs($adopter, 'sanctum')->postJson('/api/recommendations/match', [
             'preferred_species'    => 'dog',
             'living_environment'   => 'house_fenced',
@@ -54,28 +64,42 @@ class RecommendationApiTest extends TestCase
         $recs1 = $response1->json('recommendations');
         $this->assertNotEmpty($recs1);
 
-        $pet1RecBefore = collect($recs1)->firstWhere('id', $pet1->id);
-        $this->assertNotNull($pet1RecBefore, 'Pet 1 (King) should be recommended initially');
-        $this->assertFalse($pet1RecBefore['is_applied']);
-        $this->assertNull($pet1RecBefore['application_status']);
-        $this->assertTrue($pet1RecBefore['can_apply']);
+        $initialIds = collect($recs1)->pluck('id')->all();
+        $firstPetId = $initialIds[0];
 
-        // Adopter submits application for Pet 1 (King)
+        $petRecBefore = collect($recs1)->firstWhere('id', $firstPetId);
+        $this->assertNotNull($petRecBefore);
+        $this->assertFalse($petRecBefore['is_applied']);
+        $this->assertNull($petRecBefore['application_status']);
+        $this->assertTrue($petRecBefore['can_apply']);
+
+        // Extra 4th pet added later must NOT backfill after an application
+        $pet4 = Pet::create([
+            'name'   => 'Charlie',
+            'breed'  => 'Aspin',
+            'color'  => 'White',
+            'gender' => 'male',
+            'type'   => 'dog',
+            'status' => 'available',
+        ]);
+        $pet4->temperamentTags()->attach($tag);
+
+        // Adopter submits application for the first recommended pet
         AdoptionApplication::create([
-            'pet_id'              => $pet1->id,
+            'pet_id'              => $firstPetId,
             'applicant_name'      => $adopter->name,
             'applicant_email'     => $adopter->email,
             'applicant_phone'     => '09123456789',
             'id_type'             => 'Philippine National ID (PhilSys)',
             'home_ownership'      => 'owned',
             'employment_status'   => 'employed',
-            'message'             => 'Applying for King',
+            'message'             => 'Applying for recommended companion',
             'status'              => 'pending',
             'application_source'  => 'recommendation',
             'compatibility_score' => 95,
         ]);
 
-        // Second recommendations request
+        // Second recommendations request must remove the applied pet without replacing it
         $response2 = $this->actingAs($adopter, 'sanctum')->postJson('/api/recommendations/match', [
             'preferred_species'    => 'dog',
             'living_environment'   => 'house_fenced',
@@ -84,20 +108,17 @@ class RecommendationApiTest extends TestCase
 
         $response2->assertOk();
         $recs2 = $response2->json('recommendations');
-        $this->assertNotEmpty($recs2);
+        $afterIds = collect($recs2)->pluck('id')->all();
 
-        $pet1RecAfter = collect($recs2)->firstWhere('id', $pet1->id);
-        $this->assertNotNull($pet1RecAfter, 'Pet 1 (King) must NOT be removed or replaced after applying');
-        $this->assertTrue($pet1RecAfter['is_applied']);
-        $this->assertSame('pending', $pet1RecAfter['application_status']);
-        $this->assertFalse($pet1RecAfter['can_apply']);
+        $this->assertCount(count($initialIds) - 1, $recs2);
+        $this->assertNotContains($firstPetId, $afterIds, 'Applied pet must be removed from recommendations');
+        $this->assertNotContains($pet4->id, $afterIds, 'A new pet must NOT replace the applied pet');
 
-        // Verify other unapplied pets still allow application
-        $pet2Rec = collect($recs2)->firstWhere('id', $pet2->id);
-        if ($pet2Rec) {
-            $this->assertFalse($pet2Rec['is_applied']);
-            $this->assertNull($pet2Rec['application_status']);
-            $this->assertTrue($pet2Rec['can_apply']);
+        // Verify remaining unapplied pets still allow application
+        foreach ($recs2 as $rec) {
+            $this->assertFalse($rec['is_applied']);
+            $this->assertNull($rec['application_status']);
+            $this->assertTrue($rec['can_apply']);
         }
     }
 
