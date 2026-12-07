@@ -162,7 +162,7 @@ class AdoptionApiController extends Controller
             ], 403);
         }
 
-        // Resolve target pet IDs (supports single pet_id or multi pet_ids array up to 3)
+        // Resolve target pet IDs (enforces single companion per application for fairness and welfare)
         $petIds = [];
         if ($request->filled('pet_ids')) {
             $rawIds = $request->input('pet_ids');
@@ -185,10 +185,10 @@ class AdoptionApiController extends Controller
             ], 422);
         }
 
-        if (count($petIds) > 3) {
+        if (count($petIds) > 1) {
             return response()->json([
                 'success' => false,
-                'message' => 'You may apply for at most 3 companions in a single application.',
+                'message' => 'You may apply for only 1 companion at a time so other adopters also have a fair opportunity.',
             ], 422);
         }
 
@@ -240,6 +240,34 @@ class AdoptionApiController extends Controller
                 'message' => "You already have an active adoption application for {$petName} (" . ucfirst(str_replace('_', ' ', $existing->status)) . ").",
                 'application_id' => $existing->id,
                 'status' => $existing->status,
+            ], 422);
+        }
+
+        // Enforce 1 active/unfinalized application at a time so adopters focus on one pet before applying for another
+        $openOtherApp = AdoptionApplication::where(function ($q) use ($user, $applicantEmail) {
+                if ($user && !empty($user->email)) {
+                    $q->where('applicant_email', $user->email);
+                } elseif (!empty($applicantEmail)) {
+                    $q->where('applicant_email', $applicantEmail);
+                }
+            })
+            ->where(function ($q) {
+                $q->whereIn('status', ['pending', 'under_review'])
+                    ->orWhere(function ($sub) {
+                        $sub->where('status', 'approved')
+                            ->whereNull('documents_verified_at');
+                    });
+            })
+            ->with('pet')
+            ->first();
+
+        if ($openOtherApp) {
+            $openPetName = $openOtherApp->pet?->name ?: "Pet #{$openOtherApp->pet_id}";
+            return response()->json([
+                'success' => false,
+                'message' => "You already have an active adoption application in progress for {$openPetName}. Please await shelter review or finish your current adoption before applying for another companion.",
+                'application_id' => $openOtherApp->id,
+                'status' => $openOtherApp->status,
             ], 422);
         }
 

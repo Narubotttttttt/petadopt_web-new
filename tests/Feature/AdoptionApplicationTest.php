@@ -2041,5 +2041,62 @@ class AdoptionApplicationTest extends TestCase
         $responseScheduled->assertSee('Nala');
         $responseScheduled->assertDontSee('Simba');
     }
+
+    public function test_adopter_cannot_apply_for_multiple_pets_simultaneously(): void
+    {
+        $adopter = User::factory()->create(['role' => 'adopter']);
+        $pet1 = Pet::create(['name' => 'Pet One', 'type' => 'dog', 'status' => 'available']);
+        $pet2 = Pet::create(['name' => 'Pet Two', 'type' => 'cat', 'status' => 'available']);
+
+        $response = $this->actingAs($adopter, 'sanctum')->postJson('/api/adoption-applications', [
+            'pet_ids'   => [$pet1->id, $pet2->id],
+            'full_name' => 'Jane Doe',
+            'phone'     => '09123456789',
+            'address'   => 'Cagayan de Oro City',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'message' => 'You may apply for only 1 companion at a time so other adopters also have a fair opportunity.',
+            ]);
+    }
+
+    public function test_adopter_cannot_submit_second_concurrent_pending_application_until_first_is_finalized(): void
+    {
+        $adopter = User::factory()->create(['role' => 'adopter']);
+        $pet1 = Pet::create(['name' => 'Pet First', 'type' => 'dog', 'status' => 'available']);
+        $pet2 = Pet::create(['name' => 'Pet Second', 'type' => 'cat', 'status' => 'available']);
+
+        $first = $this->actingAs($adopter, 'sanctum')->postJson('/api/adoption-applications', [
+            'pet_id'    => $pet1->id,
+            'full_name' => 'Jane Doe',
+            'phone'     => '09123456789',
+            'address'   => 'Cagayan de Oro City',
+        ]);
+        $first->assertStatus(201);
+
+        $secondBlocked = $this->actingAs($adopter, 'sanctum')->postJson('/api/adoption-applications', [
+            'pet_id'    => $pet2->id,
+            'full_name' => 'Jane Doe',
+            'phone'     => '09123456789',
+            'address'   => 'Cagayan de Oro City',
+        ]);
+        $secondBlocked->assertStatus(422)
+            ->assertJson(['success' => false]);
+
+        AdoptionApplication::where('pet_id', $pet1->id)->update([
+            'status'                => 'approved',
+            'documents_verified_at' => now(),
+        ]);
+
+        $secondAllowed = $this->actingAs($adopter, 'sanctum')->postJson('/api/adoption-applications', [
+            'pet_id'    => $pet2->id,
+            'full_name' => 'Jane Doe',
+            'phone'     => '09123456789',
+            'address'   => 'Cagayan de Oro City',
+        ]);
+        $secondAllowed->assertStatus(201);
+    }
 }
 
