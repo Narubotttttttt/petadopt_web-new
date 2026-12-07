@@ -93,4 +93,11 @@ class ApiPasswordResetSecurityTest extends TestCase
         $this->assertNull(Cache::get('password_reset_otp_' . strtolower($adopter->email)));
         $this->assertSame(0, $adopter->tokens()->count());
     }
+
+    public function test_pet_api_rejects_malformed_array_query_parameters_gracefully(): void
+    {
+        $this->getJson('/api/pets?search[]=x')->assertStatus(422);
+        $this->getJson('/api/pets?type[]=dog')->assertStatus(422);
+        $this->getJson('/api/pets/1.5')->assertStatus(404);
+    }
 }

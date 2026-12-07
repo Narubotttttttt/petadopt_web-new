@@ -11,14 +11,21 @@ class PetApiController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'type'   => ['nullable', 'string', 'max:50'],
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+
         $query = Pet::with(['temperamentTags', 'medicalLogs'])->where('status', 'available');
 
-        if ($request->filled('type') && strtolower($request->type) !== 'all') {
-            $query->where('type', strtolower($request->type));
+        $typeParam = $request->input('type');
+        if (is_string($typeParam) && $typeParam !== '' && strtolower($typeParam) !== 'all') {
+            $query->where('type', strtolower($typeParam));
         }
 
-        if ($request->filled('search')) {
-            $search = strtolower(trim($request->search));
+        $searchParam = $request->input('search');
+        if (is_string($searchParam) && trim($searchParam) !== '') {
+            $search = strtolower(trim($searchParam));
             $extractedId = null;
             if (preg_match('/^(?:pet\s*(?:no\.?|#)?\s*|(?:no\.?|#)\s*)(\d+)$/i', $search, $matches)) {
                 $extractedId = (int) $matches[1];
@@ -72,7 +79,14 @@ class PetApiController extends Controller
 
     public function show(Request $request, $id): JsonResponse
     {
-        $pet = Pet::with(['temperamentTags', 'medicalLogs'])->find($id);
+        if (! ctype_digit((string) $id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pet not found.',
+            ], 404);
+        }
+
+        $pet = Pet::with(['temperamentTags', 'medicalLogs'])->find((int) $id);
 
         if (! $pet) {
             return response()->json([
