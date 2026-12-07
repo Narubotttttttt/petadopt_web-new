@@ -812,8 +812,10 @@ class AdoptionApiController extends Controller
 
         $petIds = AdoptionApplication::where('applicant_email', $user->email)
             ->where(function ($q) {
-                $q->where('is_finalized', true)
-                  ->orWhere('status', 'approved');
+                $q->where(function ($finalized) {
+                    $finalized->whereNotNull('staff_signature_path')
+                        ->whereNotNull('documents_verified_at');
+                })->orWhereIn('status', ['approved', 'adopted']);
             })
             ->pluck('pet_id')
             ->unique()

@@ -2098,5 +2098,23 @@ class AdoptionApplicationTest extends TestCase
         ]);
         $secondAllowed->assertStatus(201);
     }
+
+    public function test_vaccine_reminders_endpoint_returns_ok_without_unknown_column_error(): void
+    {
+        $adopter = User::factory()->create(['role' => 'adopter']);
+        $pet = Pet::create(['name' => 'Buddy', 'type' => 'dog', 'status' => 'adopted']);
+        AdoptionApplication::create([
+            'pet_id'                => $pet->id,
+            'applicant_name'        => 'Jane Doe',
+            'applicant_email'       => $adopter->email,
+            'applicant_phone'       => '09123456789',
+            'status'                => 'approved',
+            'staff_signature_path'  => 'signatures/staff.png',
+            'documents_verified_at' => now(),
+        ]);
+
+        $response = $this->actingAs($adopter, 'sanctum')->getJson('/api/vaccine-reminders');
+        $response->assertStatus(200)->assertJson(['success' => true]);
+    }
 }
 
