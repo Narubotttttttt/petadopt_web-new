@@ -14,6 +14,7 @@
              photoModalNotes: '',
 
              showReviewModal: false,
+             showHealthCardModal: false,
              reviewReportId: null,
              reviewPetName: '',
              reviewAdopterName: '',
@@ -23,6 +24,7 @@
              reviewCurrentRemarks: '',
              reviewPhotoUrl: '',
              reviewVaccines: [],
+             healthCardMeta: {},
              showVaccineHistory: true,
 
              // Side-by-Side Vet Verification Modal State
@@ -71,7 +73,7 @@
                  @endif
              },
 
-             openReviewModal(id, petName, adopterName, date, notes, decision, remarks, photoUrl, vaccines) {
+             openReviewModal(id, petName, adopterName, date, notes, decision, remarks, photoUrl, vaccines, healthCardMeta) {
                  this.reviewReportId = id;
                  this.reviewPetName = petName || 'Companion';
                  this.reviewAdopterName = adopterName || 'Adopter';
@@ -81,7 +83,9 @@
                  this.reviewCurrentRemarks = remarks || '';
                  this.reviewPhotoUrl = photoUrl || '';
                  this.reviewVaccines = Array.isArray(vaccines) ? vaccines : [];
+                 this.healthCardMeta = (healthCardMeta && typeof healthCardMeta === 'object') ? healthCardMeta : {};
                  this.showVaccineHistory = this.isIllnessRelated(notes);
+                 this.showHealthCardModal = false;
                  this.showReviewModal = true;
              },
 
@@ -1087,22 +1091,37 @@
                                     ?? $dedication->application?->approved_at
                                     ?? $dedication->application?->staff_signed_at;
 
+                                $dHealthCardMeta = [
+                                    'species'       => ucfirst($dedication->pet?->type ?? 'Companion'),
+                                    'breed'         => $dedication->pet?->breed ?: 'Mixed Breed',
+                                    'age'           => $dedication->pet?->age ?: 'Unknown',
+                                    'neuter_status' => $dedication->pet?->is_neutered ? 'Spayed / Neutered' : 'Intact',
+                                    'intake_date'   => $dedication->pet?->rescue_date ? \Illuminate\Support\Carbon::parse($dedication->pet->rescue_date)->format('M d, Y') : 'N/A',
+                                    'handover_date' => $dAdoptedAt ? \Illuminate\Support\Carbon::parse($dAdoptedAt)->format('M d, Y') : 'N/A',
+                                ];
+
                                 $dVaccines = ($dedication->pet?->medicalLogs ?? collect([]))->map(function($ml) use ($dAdoptedAt) {
                                     $isAdopterCare = (bool) $ml->is_external
                                         || ($ml->creator?->role === 'adopter')
                                         || ($dAdoptedAt && $ml->date && $ml->date->copy()->startOfDay()->gt($dAdoptedAt->copy()->startOfDay()));
 
                                     return [
-                                        'id'         => $ml->id,
-                                        'category'   => $ml->category,
-                                        'name'       => $ml->vaccine_name ?: ($ml->category === 'vaccination' ? 'Core Vaccine' : ucfirst($ml->category)),
-                                        'date'       => $ml->date ? $ml->date->format('M d, Y') : null,
-                                        'next_due'   => $ml->next_due_date ? $ml->next_due_date->format('M d, Y') : null,
-                                        'is_overdue' => $ml->next_due_date ? $ml->next_due_date->isPast() : false,
-                                        'clinic'     => $ml->clinic_name ?: 'CAWS Shelter Clinic',
-                                        'status'     => $ml->verification_status ?: 'verified',
-                                        'care_phase' => $isAdopterCare ? 'adopter' : 'caws',
-                                        'care_label' => $isAdopterCare ? 'Under Adopter Care' : 'Under CAWS Care',
+                                        'id'                => $ml->id,
+                                        'category'          => $ml->category,
+                                        'category_label'    => ucfirst(str_replace('_', ' ', $ml->category ?? 'medical')),
+                                        'name'              => $ml->vaccine_name ?: ($ml->category === 'vaccination' ? 'Core Vaccine' : ucfirst($ml->category)),
+                                        'date'              => $ml->date ? $ml->date->format('M d, Y') : null,
+                                        'next_due'          => $ml->next_due_date ? $ml->next_due_date->format('M d, Y') : null,
+                                        'is_overdue'        => $ml->next_due_date ? $ml->next_due_date->isPast() : false,
+                                        'clinic'            => $ml->clinic_name ?: 'CAWS Shelter Clinic',
+                                        'administered_by'   => $ml->administered_by ?: ($ml->creator?->name ?: 'CAWS Veterinary Team'),
+                                        'administered_role' => $ml->administered_role_label,
+                                        'status'            => $ml->verification_status ?: 'verified',
+                                        'verifier_name'     => $ml->verifier?->name,
+                                        'verified_at'       => $ml->verified_at ? $ml->verified_at->format('M d, Y') : null,
+                                        'proof_photo_url'   => $ml->proof_photo_url,
+                                        'care_phase'        => $isAdopterCare ? 'adopter' : 'caws',
+                                        'care_label'        => $isAdopterCare ? 'Under Adopter Care' : 'Under CAWS Care',
                                     ];
                                 })->values()->all();
                             @endphp
@@ -1132,7 +1151,8 @@
                                             @js($dedication->review_decision ?? 'cleared_accidental'), 
                                             @js($dedication->staff_remarks ?? ''), 
                                             @js($dPhotoUrl),
-                                            @js($dVaccines)
+                                            @js($dVaccines),
+                                            @js($dHealthCardMeta)
                                         )"
                                         class="h-7.5 px-3 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer flex items-center justify-center {{ ($isPending || $isInvestigating) ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20' : 'bg-[#199CA4] hover:bg-[#13787F] text-white shadow-[#199CA4]/20' }} shrink-0">
                                     <span>{{ $isPending ? 'Review' : ($isInvestigating ? 'Visit Pending' : 'Re-evaluate') }}</span>
@@ -1531,10 +1551,10 @@
              aria-labelledby="review-modal-title" 
              role="dialog" 
              aria-modal="true"
-             @keydown.escape.window="if (!showPhotoModal) showReviewModal = false">
+             @keydown.escape.window="if (!showPhotoModal && !showHealthCardModal) showReviewModal = false">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
                 <div class="fixed inset-0 transition-opacity bg-black/80 backdrop-blur-xs" 
-                     @click="showReviewModal = false"
+                     @click="if (!showPhotoModal && !showHealthCardModal) showReviewModal = false"
                      x-show="showReviewModal"
                      x-transition:enter="ease-out duration-200"
                      x-transition:enter-start="opacity-0"
@@ -1631,6 +1651,12 @@
                                           x-text="reviewVaccines.filter(v => v.care_phase === 'adopter').length + ' Adopter'"></span>
                                 </template>
                                 <span class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] border border-[#199CA4]/20" x-text="reviewVaccines.length + ' Record(s) On File'"></span>
+                                <button type="button"
+                                        @click="showHealthCardModal = true"
+                                        class="inline-flex items-center gap-1 text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-[#199CA4] hover:bg-[#13787F] text-white shadow-xs transition cursor-pointer">
+                                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                    <span>Open Health Card</span>
+                                </button>
                             </div>
                         </div>
 
@@ -1730,6 +1756,202 @@
                             </button>
                         </div>
                     </form>
+
+                </div>
+            </div>
+        </div>
+
+        {{-- Full Pet Vaccination Health Card Modal --}}
+        <div x-show="showHealthCardModal"
+             x-cloak
+             class="fixed inset-0 z-[85] overflow-y-auto"
+             aria-labelledby="health-card-modal-title"
+             role="dialog"
+             aria-modal="true"
+             @keydown.escape.window="if (!showPhotoModal) showHealthCardModal = false">
+            <div class="flex items-center justify-center min-h-screen px-3 sm:px-5 py-6 text-center">
+                <div class="fixed inset-0 transition-opacity bg-black/85 backdrop-blur-sm"
+                     @click="if (!showPhotoModal) showHealthCardModal = false"
+                     x-show="showHealthCardModal"
+                     x-transition:enter="ease-out duration-200"
+                     x-transition:enter-start="opacity-0"
+                     x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-150"></div>
+
+                <div class="relative inline-block w-full max-w-3xl my-4 overflow-hidden text-left align-middle transition-all transform bg-white dark:bg-[#12141C] shadow-2xl rounded-3xl border border-slate-200 dark:border-white/[0.1] z-10 max-h-[90vh] flex flex-col"
+                     x-show="showHealthCardModal"
+                     x-transition:enter="ease-out duration-200"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="ease-in duration-150"
+                     @click.outside="if (!showPhotoModal) showHealthCardModal = false">
+
+                    {{-- Official Clinic Health Card Header Strip --}}
+                    <div class="p-5 sm:p-6 bg-gradient-to-r from-[#0F5E63] via-[#13787F] to-[#199CA4] text-white shrink-0">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest bg-white/15 border border-white/25">
+                                        CAWS Official Record
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/20 border border-white/15"
+                                          x-text="healthCardMeta.neuter_status || 'Status N/A'"></span>
+                                </div>
+                                <h3 class="text-lg sm:text-xl font-black tracking-tight mt-2" id="health-card-modal-title">
+                                    Pet Vaccination Health Card: <span x-text="reviewPetName"></span>
+                                </h3>
+                                <p class="text-xs text-white/85 mt-0.5">
+                                    <span x-text="healthCardMeta.species || 'Companion'"></span>
+                                    <span> &bull; </span>
+                                    <span x-text="healthCardMeta.breed || 'Mixed Breed'"></span>
+                                    <span> &bull; Age: </span>
+                                    <span x-text="healthCardMeta.age || 'Unknown'"></span>
+                                    <span> &bull; Adopter: </span>
+                                    <span class="font-bold text-white" x-text="reviewAdopterName"></span>
+                                </p>
+                            </div>
+                            <button type="button" @click="showHealthCardModal = false" class="text-white/80 hover:text-white text-2xl font-light leading-none cursor-pointer shrink-0">&times;</button>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-3.5 border-t border-white/20 text-left">
+                            <div class="p-2 rounded-xl bg-black/15 border border-white/15">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-white/75">Shelter Intake Date</div>
+                                <div class="text-xs font-extrabold text-white mt-0.5" x-text="healthCardMeta.intake_date || 'N/A'"></div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-black/15 border border-white/15">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-white/75">Adoption Handover</div>
+                                <div class="text-xs font-extrabold text-white mt-0.5" x-text="healthCardMeta.handover_date || 'N/A'"></div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-black/15 border border-white/15">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-white/75">CAWS Shelter Logs</div>
+                                <div class="text-xs font-extrabold text-white mt-0.5" x-text="reviewVaccines.filter(v => v.care_phase === 'caws').length + ' Record(s)'"></div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-black/15 border border-white/15">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-white/75">Adopter Care Logs</div>
+                                <div class="text-xs font-extrabold text-white mt-0.5" x-text="reviewVaccines.filter(v => v.care_phase === 'adopter').length + ' Record(s)'"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Scrollable Body --}}
+                    <div class="p-5 sm:p-6 overflow-y-auto space-y-5 bg-slate-50/70 dark:bg-[#0E1017]">
+
+                        {{-- Empty Card Fallback --}}
+                        <template x-if="reviewVaccines.length === 0">
+                            <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300">
+                                <div class="font-extrabold text-sm">No Medical or Vaccination Logs Recorded</div>
+                                <p class="mt-1 leading-relaxed">
+                                    Neither CAWS shelter staff nor the adopter have vaccination, deworming, checkup, or treatment logs recorded for this companion.
+                                </p>
+                            </div>
+                        </template>
+
+                        {{-- Chronological Custody Sections --}}
+                        <template x-for="section in [
+                            { phase: 'caws', title: '1. Under CAWS Shelter Care', emptyText: 'No medical records logged during CAWS shelter custody.', fallbackClinic: 'CAWS Shelter Clinic', fallbackAdmin: 'CAWS Veterinary Team' },
+                            { phase: 'adopter', title: '2. Under Adopter Care', emptyText: 'No medical or booster records logged during adopter custody.', fallbackClinic: 'External Veterinary Clinic', fallbackAdmin: 'Adopter / External Vet' }
+                        ]" :key="section.phase">
+                            <div class="space-y-2.5">
+                                <div class="flex items-center justify-between gap-2 pb-1.5 border-b"
+                                     :class="section.phase === 'adopter' ? 'border-violet-200/80 dark:border-violet-500/20' : 'border-sky-200/80 dark:border-sky-500/20'">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0"
+                                              :class="section.phase === 'adopter' ? 'bg-violet-500' : 'bg-sky-500'"></span>
+                                        <h4 class="text-xs font-black uppercase tracking-wider"
+                                            :class="section.phase === 'adopter' ? 'text-violet-700 dark:text-violet-300' : 'text-sky-700 dark:text-sky-300'"
+                                            x-text="section.title"></h4>
+                                    </div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border"
+                                          :class="section.phase === 'adopter' ? 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20'"
+                                          x-text="reviewVaccines.filter(v => v.care_phase === section.phase).length + ' Record(s)'"></span>
+                                </div>
+
+                                <template x-if="reviewVaccines.filter(v => v.care_phase === section.phase).length === 0">
+                                    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#12141C] border border-slate-200/80 dark:border-white/[0.06] text-xs text-slate-500 dark:text-slate-400"
+                                         x-text="section.emptyText"></div>
+                                </template>
+
+                                <div class="space-y-2.5">
+                                    <template x-for="vac in reviewVaccines.filter(v => v.care_phase === section.phase)" :key="section.phase + '-' + vac.id">
+                                        <div class="p-3.5 sm:p-4 rounded-2xl bg-white dark:bg-[#12141C] border shadow-2xs space-y-2.5"
+                                             :class="section.phase === 'adopter' ? 'border-violet-200/80 dark:border-violet-500/20' : 'border-sky-200/80 dark:border-sky-500/20'">
+                                            <div class="flex items-start justify-between gap-3 flex-wrap">
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300"
+                                                              x-text="vac.category_label || vac.category"></span>
+                                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold border"
+                                                              :class="section.phase === 'adopter' ? 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/20' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20'"
+                                                              x-text="vac.care_label"></span>
+                                                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border"
+                                                              :class="vac.status === 'verified' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20' : (vac.status === 'rejected' ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20')"
+                                                              x-text="vac.status"></span>
+                                                    </div>
+                                                    <h5 class="text-sm font-black text-slate-900 dark:text-white mt-1.5" x-text="vac.name"></h5>
+                                                </div>
+                                                <div class="text-right shrink-0">
+                                                    <template x-if="vac.is_overdue">
+                                                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20"
+                                                              x-text="'Booster Overdue: ' + vac.next_due"></span>
+                                                    </template>
+                                                    <template x-if="!vac.is_overdue && vac.next_due">
+                                                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                                              x-text="'Next Booster: ' + vac.next_due"></span>
+                                                    </template>
+                                                    <template x-if="!vac.next_due">
+                                                        <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-slate-400">Single / As Needed</span>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] text-[11px]">
+                                                <div>
+                                                    <span class="text-slate-400 dark:text-slate-500 font-semibold">Date Given:</span>
+                                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1" x-text="vac.date || 'N/A'"></span>
+                                                </div>
+                                                <div>
+                                                    <span class="text-slate-400 dark:text-slate-500 font-semibold">Clinic:</span>
+                                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1" x-text="vac.clinic || section.fallbackClinic"></span>
+                                                </div>
+                                                <div>
+                                                    <span class="text-slate-400 dark:text-slate-500 font-semibold">Administered By:</span>
+                                                    <span class="font-bold text-slate-800 dark:text-slate-200 ml-1" x-text="(vac.administered_by || section.fallbackAdmin) + (vac.administered_role ? ' (' + vac.administered_role + ')' : '')"></span>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center justify-between gap-2 flex-wrap pt-1" x-show="vac.verifier_name || vac.proof_photo_url">
+                                                <div class="text-[11px] text-slate-500 dark:text-slate-400" x-show="vac.verifier_name">
+                                                    <span>Verified by </span>
+                                                    <span class="font-bold text-slate-700 dark:text-slate-200" x-text="vac.verifier_name"></span>
+                                                    <span x-show="vac.verified_at" x-text="' on ' + vac.verified_at"></span>
+                                                </div>
+                                                <template x-if="vac.proof_photo_url">
+                                                    <button type="button"
+                                                            @click="openPhotoModal(vac.proof_photo_url, vac.name + ' (Vet Proof)', vac.date || '', '', vac.status, (vac.clinic || '') + ' | ' + (vac.care_label || ''))"
+                                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.12] text-[11px] font-bold text-[#199CA4] dark:text-[#41C1CB] transition cursor-pointer ml-auto">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                                        <span>View Vet Proof</span>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    {{-- Health Card Footer --}}
+                    <div class="p-4 sm:px-6 border-t border-slate-100 dark:border-white/[0.08] bg-white dark:bg-[#12141C] flex items-center justify-between gap-3 shrink-0">
+                        <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            Showing full custody and verification history for <span class="font-bold text-slate-700 dark:text-slate-200" x-text="reviewPetName"></span>
+                        </span>
+                        <button type="button"
+                                @click="showHealthCardModal = false"
+                                class="px-4 py-2 rounded-xl text-xs font-extrabold bg-[#199CA4] hover:bg-[#13787F] text-white shadow-sm transition cursor-pointer">
+                            Back to Review
+                        </button>
+                    </div>
 
                 </div>
             </div>

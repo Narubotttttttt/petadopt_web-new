@@ -618,4 +618,109 @@ class AdopterMonthlyReportsTest extends TestCase
         $filterResponse->assertSeeText('On-Site Visit Requested');
         $filterResponse->assertSeeText('Visit Pending');
     }
+
+    public function test_staff_can_view_pet_vaccination_health_card_details_on_pet_dedications(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'name' => 'Dr. Elena Cruz',
+            'email_verified_at' => now(),
+        ]);
+
+        $adopterUser = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Marco Santos',
+            'email' => 'marco@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        \App\Models\AdoptersProfile::create([
+            'user_id' => $adopterUser->id,
+            'adopter_code' => 'ADP-0105',
+            'full_name' => 'Marco Santos',
+            'email' => 'marco@example.com',
+            'phone' => '09175551234',
+            'status' => 'active',
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Bantay',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'deceased',
+            'age' => 3,
+            'gender' => 'male',
+            'size' => 'medium',
+            'is_neutered' => true,
+            'rescue_date' => '2026-10-01',
+            'added_by_user_id' => $admin->id,
+        ]);
+
+        $application = \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'applicant_name' => 'Marco Santos',
+            'applicant_email' => 'marco@example.com',
+            'applicant_phone' => '09175551234',
+            'status' => 'adopted',
+            'documents_verified_at' => '2026-10-20 10:00:00',
+        ]);
+
+        \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-10-10',
+            'category' => 'vaccination',
+            'vaccine_name' => '5-in-1 (DHPP)',
+            'administered_by' => 'Dr. Elena Cruz',
+            'is_external' => false,
+            'clinic_name' => 'CAWS Shelter Clinic',
+            'verification_status' => 'verified',
+            'verified_by' => $admin->id,
+            'verified_at' => '2026-10-10 14:00:00',
+            'next_due_date' => '2027-04-10',
+            'created_by' => $admin->id,
+        ]);
+
+        \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-11-05',
+            'category' => 'vaccination',
+            'vaccine_name' => 'Rabies Vaccine',
+            'administered_by' => 'Dr. Reyes',
+            'is_external' => true,
+            'clinic_name' => 'PetVet Clinic',
+            'proof_photo_path' => 'medical-proofs/rabies.jpg',
+            'verification_status' => 'verified',
+            'verified_by' => $admin->id,
+            'verified_at' => '2026-11-06 09:00:00',
+            'created_by' => $adopterUser->id,
+        ]);
+
+        PetHealthUpdate::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopterUser->id,
+            'adoption_application_id' => $application->id,
+            'photo_path' => 'pet-updates/bantay.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Passed away due to parvo infection.',
+            'check_in_date' => '2026-11-20',
+            'status' => 'memorial_recorded',
+            'review_decision' => 'pending',
+        ]);
+
+        $response = $this->actingAs($admin)->get('/health-welfare-updates?tab=pet_dedications');
+
+        $response->assertStatus(200);
+        $response->assertSee('Open Health Card', false);
+        $response->assertSee('Pet Vaccination Health Card:', false);
+        $response->assertSee('1. Under CAWS Shelter Care', false);
+        $response->assertSee('2. Under Adopter Care', false);
+        $response->assertSee('View Vet Proof', false);
+        $response->assertSee('Back to Review', false);
+        $response->assertSee('Oct 01, 2026', false);
+        $response->assertSee('Oct 20, 2026', false);
+        $response->assertSee('5-in-1 (DHPP)', false);
+        $response->assertSee('Rabies Vaccine', false);
+        $response->assertSee('Dr. Reyes', false);
+        $response->assertSee('Dr. Elena Cruz', false);
+    }
 }

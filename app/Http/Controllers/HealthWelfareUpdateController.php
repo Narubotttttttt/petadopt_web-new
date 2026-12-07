@@ -152,6 +152,7 @@ class HealthWelfareUpdateController extends Controller
                 $q->latest('date')->latest('created_at');
             },
             'pet.medicalLogs.creator',
+            'pet.medicalLogs.verifier',
             'user.adoptersProfile',
             'application',
             'reviewer'
