@@ -1083,16 +1083,26 @@
 
                             {{-- Action Row & Footer --}}
                             @php
-                                $dVaccines = ($dedication->pet?->medicalLogs ?? collect([]))->map(function($ml) {
+                                $dAdoptedAt = $dedication->application?->documents_verified_at
+                                    ?? $dedication->application?->approved_at
+                                    ?? $dedication->application?->staff_signed_at;
+
+                                $dVaccines = ($dedication->pet?->medicalLogs ?? collect([]))->map(function($ml) use ($dAdoptedAt) {
+                                    $isAdopterCare = (bool) $ml->is_external
+                                        || ($ml->creator?->role === 'adopter')
+                                        || ($dAdoptedAt && $ml->date && $ml->date->copy()->startOfDay()->gt($dAdoptedAt->copy()->startOfDay()));
+
                                     return [
-                                        'id' => $ml->id,
-                                        'category' => $ml->category,
-                                        'name' => $ml->vaccine_name ?: ($ml->category === 'vaccination' ? 'Core Vaccine' : ucfirst($ml->category)),
-                                        'date' => $ml->date ? $ml->date->format('M d, Y') : null,
-                                        'next_due' => $ml->next_due_date ? $ml->next_due_date->format('M d, Y') : null,
+                                        'id'         => $ml->id,
+                                        'category'   => $ml->category,
+                                        'name'       => $ml->vaccine_name ?: ($ml->category === 'vaccination' ? 'Core Vaccine' : ucfirst($ml->category)),
+                                        'date'       => $ml->date ? $ml->date->format('M d, Y') : null,
+                                        'next_due'   => $ml->next_due_date ? $ml->next_due_date->format('M d, Y') : null,
                                         'is_overdue' => $ml->next_due_date ? $ml->next_due_date->isPast() : false,
-                                        'clinic' => $ml->clinic_name ?: 'CAWS Shelter Clinic',
-                                        'status' => $ml->verification_status ?: 'verified',
+                                        'clinic'     => $ml->clinic_name ?: 'CAWS Shelter Clinic',
+                                        'status'     => $ml->verification_status ?: 'verified',
+                                        'care_phase' => $isAdopterCare ? 'adopter' : 'caws',
+                                        'care_label' => $isAdopterCare ? 'Under Adopter Care' : 'Under CAWS Care',
                                     ];
                                 })->values()->all();
                             @endphp
@@ -1604,14 +1614,24 @@
 
                     {{-- Preventive Care & Vaccination History (Live Cross-Check) --}}
                     <div x-show="isIllnessRelated(reviewAdopterNotes) || showVaccineHistory" class="mt-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#171923] border border-slate-200/80 dark:border-white/[0.06] space-y-2.5">
-                        <div class="flex items-center justify-between">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
                             <div class="flex items-center gap-1.5">
                                 <svg class="w-3.5 h-3.5 text-[#199CA4] dark:text-[#41C1CB]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                                 <span class="text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
                                     Vaccination History
                                 </span>
                             </div>
-                            <span class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] border border-[#199CA4]/20" x-text="reviewVaccines.length + ' Record(s) On File'"></span>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <template x-if="reviewVaccines.length > 0">
+                                    <span class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20"
+                                          x-text="reviewVaccines.filter(v => v.care_phase === 'caws').length + ' CAWS'"></span>
+                                </template>
+                                <template x-if="reviewVaccines.length > 0">
+                                    <span class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-400 border border-violet-500/20"
+                                          x-text="reviewVaccines.filter(v => v.care_phase === 'adopter').length + ' Adopter'"></span>
+                                </template>
+                                <span class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] border border-[#199CA4]/20" x-text="reviewVaccines.length + ' Record(s) On File'"></span>
+                            </div>
                         </div>
 
                         {{-- Records List --}}
@@ -1620,8 +1640,13 @@
                                 <template x-for="vac in reviewVaccines" :key="vac.id">
                                     <div class="p-2 rounded-xl bg-white dark:bg-[#12141C] border border-slate-200/60 dark:border-white/[0.06] flex items-center justify-between text-xs gap-2">
                                         <div class="min-w-0">
-                                            <div class="font-bold text-slate-800 dark:text-slate-200 truncate" x-text="vac.name"></div>
-                                            <div class="text-[10px] text-slate-400 dark:text-slate-500" x-text="(vac.date || 'Date N/A') + (vac.clinic ? ' • ' + vac.clinic : '')"></div>
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-bold text-slate-800 dark:text-slate-200 truncate" x-text="vac.name"></span>
+                                                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold border shrink-0"
+                                                      :class="vac.care_phase === 'adopter' ? 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20' : 'bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20'"
+                                                      x-text="vac.care_label || 'Under CAWS Care'"></span>
+                                            </div>
+                                            <div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5" x-text="(vac.date || 'Date N/A') + (vac.clinic ? ' · ' + vac.clinic : '')"></div>
                                         </div>
                                         <div class="shrink-0 text-right">
                                             <template x-if="vac.is_overdue">
