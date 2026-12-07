@@ -15,10 +15,11 @@ Route::get('/ping', function () {
 Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register']);
     Route::post('login', [AuthController::class, 'login']);
-    Route::post('reset-password', [AuthController::class, 'resetPassword']);
+    Route::post('send-reset-otp', [AuthController::class, 'sendResetOtp'])->middleware('throttle:10,1');
+    Route::post('reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
     Route::post('check-email', [AuthController::class, 'checkEmail']);
-    Route::post('send-email-otp', [AuthController::class, 'sendEmailOtp']);
-    Route::post('verify-email-otp', [AuthController::class, 'verifyEmailOtp']);
+    Route::post('send-email-otp', [AuthController::class, 'sendEmailOtp'])->middleware('throttle:10,1');
+    Route::post('verify-email-otp', [AuthController::class, 'verifyEmailOtp'])->middleware('throttle:10,1');
 });
 
 Route::get('/pets', [PetApiController::class, 'index']);
