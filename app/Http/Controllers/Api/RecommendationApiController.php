@@ -155,6 +155,7 @@ class RecommendationApiController extends Controller
                 'special_care_capacity' => filter_var($request->input('special_care_capacity', false), FILTER_VALIDATE_BOOLEAN),
                 'revision_count'        => $revCount + 1,
                 'next_retake_available_at' => now()->addDays(30),
+                'locked_recommended_pet_ids' => null,
             ]);
 
             Cache::forget("recommendations_user_{$user->id}");
@@ -241,25 +242,50 @@ class RecommendationApiController extends Controller
                 ->keyBy('pet_id');
         }
 
+        $appliedPetIds = $userApplications->keys()->map(fn($id) => (int) $id)->values()->all();
+        $pendingOrActiveAppCount = $userApplications->whereIn('status', ['pending', 'under_review'])->count();
+        $effectiveRemainingSlots = max(0, $remainingSlots - $pendingOrActiveAppCount);
+        $lockedIds = ($saved && is_array($saved->locked_recommended_pet_ids))
+            ? array_values(array_map('intval', $saved->locked_recommended_pet_ids))
+            : null;
+
         if ($cacheKey && Cache::has($cacheKey)) {
             $cachedOutput = Cache::get($cacheKey);
-            $cachedPetIds = collect($cachedOutput['all_high_matches'] ?? ($cachedOutput['recommendations'] ?? []))->pluck('id')->filter()->toArray();
+            $sourceMatches = $cachedOutput['all_high_matches'] ?? ($cachedOutput['recommendations'] ?? []);
+            $cachedPetIds = collect($sourceMatches)->pluck('id')->filter()->map(fn($id) => (int) $id)->values()->toArray();
 
-            $availableCount = Pet::whereIn('id', $cachedPetIds)->where('status', 'available')->count();
-            if (!empty($cachedPetIds) && $availableCount === count($cachedPetIds)) {
-                $slotLimit = min(3, max(1, $remainingSlots));
-                $sourceMatches = $cachedOutput['all_high_matches'] ?? $cachedOutput['recommendations'];
-                $cachedOutput['recommendations'] = array_slice($sourceMatches, 0, $slotLimit);
+            $availableSet = !empty($cachedPetIds)
+                ? Pet::whereIn('id', $cachedPetIds)->where('status', 'available')->pluck('id')->map(fn($id) => (int) $id)->all()
+                : [];
+
+            $filteredMatches = array_values(array_filter($sourceMatches, function ($item) use ($availableSet, $appliedPetIds) {
+                $pid = (int) ($item['id'] ?? $item['pet_id'] ?? 0);
+                return $pid > 0 && in_array($pid, $availableSet, true) && !in_array($pid, $appliedPetIds, true);
+            }));
+
+            // Use cached filtered matches if locked IDs exist or at least one cached match remains valid (never backfill applied pets)
+            if ($lockedIds !== null || !empty($filteredMatches) || !empty($appliedPetIds)) {
+                $slotLimit = $effectiveRemainingSlots > 0 ? min(3, $effectiveRemainingSlots) : 0;
+                $cachedOutput['recommendations'] = $slotLimit > 0 ? array_slice($filteredMatches, 0, $slotLimit) : [];
                 $cachedOutput['count'] = count($cachedOutput['recommendations']);
                 $cachedOutput['remaining_slots'] = $remainingSlots;
                 $cachedOutput['adopted_count'] = $adoptedCount;
 
                 if (isset($cachedOutput['comparative_analysis'])) {
-                    if ($remainingSlots === 1 && !empty($cachedOutput['recommendations'][0])) {
+                    if (empty($cachedOutput['recommendations'])) {
+                        $cachedOutput['comparative_analysis'] = [
+                            'summary' => !empty($appliedPetIds)
+                                ? 'Your adoption request is currently being processed by shelter staff.'
+                                : 'No remaining matched companions are available right now.',
+                            'verdict' => !empty($appliedPetIds)
+                                ? 'Await shelter review on your active application.'
+                                : 'Check back when your next quiz retake window opens.',
+                        ];
+                    } elseif (count($cachedOutput['recommendations']) === 1 || $effectiveRemainingSlots === 1) {
                         $p1Name = $cachedOutput['recommendations'][0]['name'] ?? 'Your top candidate';
                         $p1Score = $cachedOutput['recommendations'][0]['match_percentage'] ?? 80;
-                        $cachedOutput['comparative_analysis']['summary'] = "{$p1Name} ({$p1Score}% Match) is your highest-ranked companion match, specifically selected to fill your 1 available adoption slot.";
-                        $cachedOutput['comparative_analysis']['verdict'] = "{$p1Name} is your recommended single companion match.";
+                        $cachedOutput['comparative_analysis']['summary'] = "{$p1Name} ({$p1Score}% Match) is your remaining top companion match.";
+                        $cachedOutput['comparative_analysis']['verdict'] = "{$p1Name} is your recommended companion match.";
                     }
                     if (isset($cachedOutput['comparative_analysis']['summary'])) {
                         $cachedOutput['comparative_analysis']['summary'] = $cleanBracketLabels($cachedOutput['comparative_analysis']['summary']);
@@ -270,12 +296,10 @@ class RecommendationApiController extends Controller
                 }
                 if (!empty($cachedOutput['recommendations'])) {
                     foreach ($cachedOutput['recommendations'] as &$r) {
-                        $app = $userApplications->get($r['id'] ?? null);
-                        $isApplied = ($app !== null);
-                        $r['is_applied'] = $isApplied;
-                        $r['application_status'] = $app ? $app->status : null;
-                        $r['application_id'] = $app ? $app->id : null;
-                        $r['can_apply'] = !$isApplied && ($adoptedCount < 3);
+                        $r['is_applied'] = false;
+                        $r['application_status'] = null;
+                        $r['application_id'] = null;
+                        $r['can_apply'] = ($adoptedCount < 3) && ($pendingOrActiveAppCount === 0);
 
                         if (!empty($r['reasons']) && is_array($r['reasons'])) {
                             $r['reasons'] = array_map($cleanReason, $r['reasons']);
@@ -291,7 +315,38 @@ class RecommendationApiController extends Controller
             Cache::forget($cacheKey);
         }
 
+        if ($effectiveRemainingSlots === 0) {
+            return response()->json([
+                'success'         => true,
+                'algorithm'       => 'Python Scikit-Learn Random Forest Engine',
+                'count'           => 0,
+                'is_locked'       => ($user && $saved !== null),
+                'adopted_count'   => $adoptedCount,
+                'remaining_slots' => $remainingSlots,
+                'recommendations' => [],
+            ]);
+        }
+
         $petsQuery = Pet::where('status', 'available');
+
+        // Never replace requested/adopted pets with un-locked shelter pets after initial match selection
+        if ($lockedIds !== null) {
+            $remainingLockedIds = array_values(array_diff($lockedIds, $appliedPetIds));
+            if (empty($remainingLockedIds)) {
+                return response()->json([
+                    'success'         => true,
+                    'algorithm'       => 'Python Scikit-Learn Random Forest Engine',
+                    'count'           => 0,
+                    'is_locked'       => ($user && $saved !== null),
+                    'adopted_count'   => $adoptedCount,
+                    'remaining_slots' => $remainingSlots,
+                    'recommendations' => [],
+                ]);
+            }
+            $petsQuery->whereIn('id', $remainingLockedIds);
+        } elseif (!empty($appliedPetIds)) {
+            $petsQuery->whereNotIn('id', $appliedPetIds);
+        }
 
         // Strict species filtering if user specified 'dog' or 'cat'
         $prefSpecies = strtolower($profile['preferred_species'] ?? $request->input('preferred_species', 'any'));
@@ -448,14 +503,25 @@ class RecommendationApiController extends Controller
                     }
 
                     // Enforce 80% minimum compatibility threshold and capacity-aware slot limit
-                    $highMatchRecs = array_values(array_filter($validRecs, function ($rec) {
-                        return ($rec['match_percentage'] ?? 0) >= 80.0;
+                    $highMatchRecs = array_values(array_filter($validRecs, function ($rec) use ($appliedPetIds) {
+                        $pid = (int) ($rec['id'] ?? 0);
+                        return ($rec['match_percentage'] ?? 0) >= 80.0 && !in_array($pid, $appliedPetIds, true);
                     }));
 
-                    $slotLimit = min(3, max(1, $remainingSlots));
+                    $slotLimit = min(3, max(1, $effectiveRemainingSlots));
                     $output['all_high_matches'] = array_slice($highMatchRecs, 0, 3);
                     $output['recommendations'] = array_slice($highMatchRecs, 0, $slotLimit);
                     $output['count'] = count($output['recommendations']);
+
+                    if ($user && $saved && $lockedIds === null && !empty($output['recommendations'])) {
+                        $saved->update([
+                            'locked_recommended_pet_ids' => collect($output['recommendations'])
+                                ->pluck('id')
+                                ->map(fn($id) => (int) $id)
+                                ->values()
+                                ->all(),
+                        ]);
+                    }
                     $output['is_locked'] = ($user && $saved !== null);
                     $output['can_retake'] = $saved ? ((int)($saved->revision_count ?? 0) === 0 || ($saved->next_retake_available_at === null || now()->greaterThanOrEqualTo($saved->next_retake_available_at))) : true;
                     $output['revision_count'] = (int)($saved?->revision_count ?? 0);

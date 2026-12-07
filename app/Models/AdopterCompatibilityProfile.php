@@ -26,6 +26,7 @@ class AdopterCompatibilityProfile extends Model
         'special_care_capacity',
         'revision_count',
         'next_retake_available_at',
+        'locked_recommended_pet_ids',
     ];
 
     protected $casts = [
@@ -35,6 +36,7 @@ class AdopterCompatibilityProfile extends Model
         'special_care_capacity' => 'boolean',
         'revision_count' => 'integer',
         'next_retake_available_at' => 'datetime',
+        'locked_recommended_pet_ids' => 'array',
     ];
 
     public function user()
