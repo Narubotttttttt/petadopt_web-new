@@ -361,8 +361,8 @@
                             <div class="px-4 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50/60 dark:hover:bg-white/[0.02] transition-colors">
                                 <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-center">
                                     
-                                    {{-- Pet Thumbnail & Bio (Col 1-4) --}}
-                                    <div class="md:col-span-4 flex items-center gap-3 min-w-0">
+                                    {{-- Pet Thumbnail & Bio (Col 1-3) --}}
+                                    <div class="md:col-span-3 flex items-center gap-3 min-w-0">
                                         <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-white/[0.08] shadow-2xs relative bg-slate-100 dark:bg-[#171923]">
                                             @if($petImg)
                                                 <img src="{{ $petImg }}" alt="{{ $petNameStr }}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
@@ -403,7 +403,7 @@
                                         </div>
                                     </div>
 
-                                    {{-- Monthly Welfare Updates (Col 5-7) --}}
+                                    {{-- Monthly Welfare Updates (Col 4-6) --}}
                                     <div class="md:col-span-3 flex items-center gap-2.5 flex-wrap min-w-0">
                                         @if(!empty($app->is_pet_returned))
                                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800/60"
@@ -453,8 +453,8 @@
                                         @endif
                                     </div>
 
-                                    {{-- Clinical History & Actions (Col 8-12) --}}
-                                    <div class="md:col-span-5 flex items-center justify-between gap-3 min-w-0">
+                                    {{-- Clinical History & Actions (Col 7-12) --}}
+                                    <div class="md:col-span-6 flex items-center justify-between gap-3 min-w-0">
                                         <div class="min-w-0">
                                             @if($latestLog)
                                                 <div class="flex items-center gap-1.5 flex-wrap">
@@ -504,19 +504,19 @@
                                                 @endphp
                                                 @if($petKaponStatus === 'completed')
                                                     <div class="mt-1">
-                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
                                                             Kapon Completed
                                                         </span>
                                                     </div>
                                                 @elseif($petKaponStatus === 'scheduled')
                                                     <div class="mt-1">
-                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] border border-[#199CA4]/25">
+                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] border border-[#199CA4]/25">
                                                             Kapon Scheduled: {{ $app->kapon_scheduled_date ? \Carbon\Carbon::parse($app->kapon_scheduled_date)->format('M d, h:i A') : 'Confirmed' }}
                                                         </span>
                                                     </div>
                                                 @else
                                                     <div class="mt-1">
-                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold whitespace-nowrap bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
                                                             Kapon: Awaiting Schedule
                                                         </span>
                                                     </div>
@@ -524,32 +524,32 @@
                                             @endif
                                         </div>
 
-                                        <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                                        <div class="flex items-center gap-1 shrink-0 flex-wrap justify-end">
                                             @if(empty($app->is_pet_returned) && empty($app->is_pet_deceased) && $pet && !$pet->is_neutered && ($app->kapon_status ?? '') !== 'completed')
                                                 @php
                                                     $kaponPrefillDate = $app->kapon_scheduled_date ? \Carbon\Carbon::parse($app->kapon_scheduled_date)->format('Y-m-d\TH:i') : '';
                                                 @endphp
                                                 <button type="button"
                                                     @click='openKaponModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json($kaponPrefillDate), @json($app->kapon_venue ?? ""), @json($app->kapon_instructions ?? ""), "schedule")'
-                                                    class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border {{ ($app->kapon_status ?? '') === 'scheduled' ? 'border-[#199CA4]/40 bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20' : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60' }} text-xs font-bold whitespace-nowrap transition shadow-2xs cursor-pointer"
+                                                    class="inline-flex items-center gap-1 h-7 px-2 rounded-md border {{ ($app->kapon_status ?? '') === 'scheduled' ? 'border-[#199CA4]/40 bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20' : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60' }} text-[11px] font-bold whitespace-nowrap transition shadow-2xs cursor-pointer"
                                                     title="Schedule or Update Kapon">
-                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                                     <span>Schedule Kapon</span>
                                                 </button>
                                             @endif
                                             @if(empty($app->is_pet_returned) && empty($app->is_pet_deceased))
                                                 <button type="button"
                                                     @click='openHomeVisitModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json(now()->format("Y-m-d")), @json("neglect_observed"), "")'
-                                                    class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/50 whitespace-nowrap transition shadow-2xs cursor-pointer"
+                                                    class="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/50 whitespace-nowrap transition shadow-2xs cursor-pointer"
                                                     title="Reclaim Pet to Shelter">
-                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
                                                     <span>Reclaim Pet</span>
                                                 </button>
                                             @endif
                                             <button type="button" 
                                                 @click='openHistoryModal(@json($historyData), @json($petNameStr), @json($adopter->applicant_name))'
-                                                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1D1F2C] whitespace-nowrap transition shadow-2xs cursor-pointer">
-                                                <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                                class="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1D1F2C] whitespace-nowrap transition shadow-2xs cursor-pointer">
+                                                <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                                 <span>History ({{ count($historyData) }})</span>
                                             </button>
                                         </div>
