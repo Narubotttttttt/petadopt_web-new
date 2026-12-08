@@ -59,7 +59,7 @@ class HomeVisitReclaimTest extends TestCase
         return compact('adopter', 'profile', 'pet', 'application');
     }
 
-    public function test_staff_can_log_home_visitation_without_ending_custody(): void
+    public function test_log_home_visit_action_is_rejected_since_only_reclaim_is_supported(): void
     {
         $staff = User::factory()->create(['role' => 'staff', 'name' => 'Officer Carlo', 'email_verified_at' => now()]);
         $data = $this->createFinalizedAdoption($staff);
@@ -70,20 +70,16 @@ class HomeVisitReclaimTest extends TestCase
                 'action_type' => 'log_visit',
                 'home_visit_date' => '2026-12-07',
                 'home_visit_condition' => 'satisfactory',
-                'notes' => 'Pet clean, active, and sheltered properly.',
+                'notes' => 'Routine home checkup.',
             ]
         );
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        $response->assertSessionHasErrors('action_type');
 
         $app = $data['application']->fresh();
         $this->assertSame('approved', $app->status);
-        $this->assertSame('satisfactory', $app->home_visit_condition);
-        $this->assertSame('Pet clean, active, and sheltered properly.', $app->home_visit_notes);
         $this->assertSame('adopted', $data['pet']->fresh()->status);
         $this->assertSame('active', $data['profile']->fresh()->status);
-        $this->assertStringContainsString('Home Visit Logged', $data['profile']->fresh()->admin_notes);
     }
 
     public function test_admin_can_reclaim_neglected_pet_to_in_shelter_and_preserve_history(): void
@@ -212,7 +208,7 @@ class HomeVisitReclaimTest extends TestCase
         $second->assertSessionHasErrors('home_visit');
     }
 
-    public function test_voluntary_no_sanction_reclaim_is_rejected_and_neglect_visit_notice_works(): void
+    public function test_voluntary_no_sanction_reclaim_is_rejected_and_adopters_page_shows_reclaim_modal(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Jane', 'email_verified_at' => now()]);
         $data = $this->createFinalizedAdoption($admin);
@@ -231,18 +227,9 @@ class HomeVisitReclaimTest extends TestCase
         $rejected->assertSessionHasErrors('adopter_sanction');
         $this->assertSame('approved', $data['application']->fresh()->status);
 
-        // Logging neglect_observed before reclaim succeeds cleanly
-        $neglectVisit = $this->actingAs($admin)->post(
-            route('adopters.home-visit-reclaim', $data['application']->id),
-            [
-                'action_type' => 'log_visit',
-                'home_visit_date' => '2026-12-08',
-                'home_visit_condition' => 'neglect_observed',
-                'notes' => 'Unclean enclosure observed during home inspection.',
-            ]
-        );
-        $neglectVisit->assertRedirect();
-        $neglectVisit->assertSessionHas('success');
-        $this->assertSame('neglect_observed', $data['application']->fresh()->home_visit_condition);
+        $adoptersPage = $this->actingAs($admin)->get(route('adopters.index'));
+        $adoptersPage->assertStatus(200);
+        $adoptersPage->assertSee('Reclaim Pet to Shelter');
+        $adoptersPage->assertDontSee('Log Home Visit');
     }
 }

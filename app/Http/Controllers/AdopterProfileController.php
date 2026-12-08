@@ -318,7 +318,7 @@ class AdopterProfileController extends Controller
     }
 
     /**
-     * Record a post-adoption home visitation and optionally reclaim a pet back to shelter custody.
+     * Reclaim an adopted pet back to shelter custody after post-adoption welfare review.
      */
     public function recordHomeVisitOrReclaim(Request $request, AdoptionApplication $application): RedirectResponse
     {
@@ -329,12 +329,12 @@ class AdopterProfileController extends Controller
 
         if ($application->status !== 'approved' || empty($application->documents_verified_at)) {
             return back()->withErrors([
-                'home_visit' => 'Only active finalized adoption records can be inspected or reclaimed.',
+                'home_visit' => 'Only active finalized adoption records can be reclaimed.',
             ]);
         }
 
         $validated = $request->validate([
-            'action_type'          => 'required|in:log_visit,reclaim',
+            'action_type'          => 'required|in:reclaim',
             'home_visit_date'      => 'required|date',
             'home_visit_condition' => 'required|in:satisfactory,needs_followup,neglect_observed',
             'notes'                => 'required|string|max:1500',
@@ -342,50 +342,46 @@ class AdopterProfileController extends Controller
         ]);
 
         $conditionLabels = [
-            'satisfactory'     => 'Satisfactory',
-            'needs_followup'   => 'Needs Follow-Up',
+            'satisfactory'     => 'Other Return Condition',
+            'needs_followup'   => 'Care Non-Compliance',
             'neglect_observed' => 'Neglect / Improper Care Observed',
         ];
-        $conditionLabel = $conditionLabels[$validated['home_visit_condition']] ?? 'Inspected';
+        $conditionLabel = $conditionLabels[$validated['home_visit_condition']] ?? 'Reclaimed';
         $visitDateFormatted = Carbon::parse($validated['home_visit_date'])->format('M d, Y');
         $pet = $application->pet;
         $petName = $pet?->name ?: ('Pet no. ' . $application->pet_id);
-        $isReclaim = $validated['action_type'] === 'reclaim';
 
-        $requestedSanction = $validated['adopter_sanction'] ?? ($isReclaim ? 'restricted' : null);
+        $requestedSanction = $validated['adopter_sanction'] ?? 'restricted';
         if ($requestedSanction === 'blacklisted' && $actor->role !== 'admin') {
             $requestedSanction = 'restricted';
         }
 
-        DB::transaction(function () use ($application, $pet, $validated, $actor, $conditionLabel, $visitDateFormatted, $petName, $isReclaim, $requestedSanction) {
+        DB::transaction(function () use ($application, $pet, $validated, $actor, $conditionLabel, $visitDateFormatted, $petName, $requestedSanction) {
             $appUpdates = [
                 'home_visit_date'      => $validated['home_visit_date'],
                 'home_visit_condition' => $validated['home_visit_condition'],
                 'home_visit_notes'     => $validated['notes'],
                 'home_visited_by'      => $actor->id,
+                'status'               => 'returned',
+                'returned_at'          => now(),
+                'returned_by'          => $actor->id,
+                'return_reason'        => $validated['notes'],
             ];
 
-            if ($isReclaim) {
-                $appUpdates['status']        = 'returned';
-                $appUpdates['returned_at']   = now();
-                $appUpdates['returned_by']   = $actor->id;
-                $appUpdates['return_reason'] = $validated['notes'];
-
-                $formerPetName = ($pet && ! empty($pet->name)) ? trim((string) $pet->name) : '';
-                if ($formerPetName !== '' && ! preg_match('/^pet\s*(no\.?|#)?\s*\d+$/i', $formerPetName)) {
-                    $existingMsg = (string) ($application->message ?? '');
-                    if (! preg_match('/Proposed Pet Name:/i', $existingMsg)) {
-                        $appUpdates['message'] = 'Proposed Pet Name: ' . $formerPetName . ($existingMsg !== '' ? ("\n" . $existingMsg) : '');
-                    }
+            $formerPetName = ($pet && ! empty($pet->name)) ? trim((string) $pet->name) : '';
+            if ($formerPetName !== '' && ! preg_match('/^pet\s*(no\.?|#)?\s*\d+$/i', $formerPetName)) {
+                $existingMsg = (string) ($application->message ?? '');
+                if (! preg_match('/Proposed Pet Name:/i', $existingMsg)) {
+                    $appUpdates['message'] = 'Proposed Pet Name: ' . $formerPetName . ($existingMsg !== '' ? ("\n" . $existingMsg) : '');
                 }
+            }
 
-                if ($pet && $pet->status !== 'deceased') {
-                    $pet->update([
-                        'name'             => null,
-                        'status'           => 'in_shelter',
-                        'intake_condition' => "Reclaimed after home visit ({$visitDateFormatted}): " . Str::limit($validated['notes'], 300),
-                    ]);
-                }
+            if ($pet && $pet->status !== 'deceased') {
+                $pet->update([
+                    'name'             => null,
+                    'status'           => 'in_shelter',
+                    'intake_condition' => "Reclaimed after home visit ({$visitDateFormatted}): " . Str::limit($validated['notes'], 300),
+                ]);
             }
 
             $application->update($appUpdates);
@@ -406,17 +402,11 @@ class AdopterProfileController extends Controller
                 );
 
                 $existingNotes = $profile->admin_notes ? ($profile->admin_notes . ' | ') : '';
-                if ($isReclaim) {
-                    $newNote = "Home Visit Reclaim ({$visitDateFormatted}): {$petName} returned to CAWS shelter [{$conditionLabel}] by {$actor->name}. Reason: {$validated['notes']}";
-                    $profileUpdates = [
-                        'admin_notes' => $existingNotes . $newNote,
-                        'status'      => in_array($requestedSanction, ['restricted', 'blacklisted'], true) ? $requestedSanction : 'restricted',
-                    ];
-                    $profile->update($profileUpdates);
-                } else {
-                    $newNote = "Home Visit Logged ({$visitDateFormatted}): {$petName} [{$conditionLabel}] by {$actor->name}. Notes: {$validated['notes']}";
-                    $profile->update(['admin_notes' => $existingNotes . $newNote]);
-                }
+                $newNote = "Home Visit Reclaim ({$visitDateFormatted}): {$petName} returned to CAWS shelter [{$conditionLabel}] by {$actor->name}. Reason: {$validated['notes']}";
+                $profile->update([
+                    'admin_notes' => $existingNotes . $newNote,
+                    'status'      => in_array($requestedSanction, ['restricted', 'blacklisted'], true) ? $requestedSanction : 'restricted',
+                ]);
             }
 
             if ($adopterUser) {
@@ -425,47 +415,19 @@ class AdopterProfileController extends Controller
         });
 
         if (! empty($application->applicant_email)) {
-            if ($isReclaim) {
-                FirebaseNotificationService::sendToUser(
-                    $application->applicant_email,
-                    'Pet Custody Reclaimed - CAWS Shelter',
-                    "Following a home visitation on {$visitDateFormatted}, {$petName} has been returned to CAWS shelter custody. Reason: {$validated['notes']}",
-                    [
-                        'type'           => 'pet_custody_reclaimed',
-                        'pet_id'         => (string) $application->pet_id,
-                        'application_id' => (string) $application->id,
-                    ]
-                );
-            } elseif ($validated['home_visit_condition'] === 'neglect_observed') {
-                FirebaseNotificationService::sendToUser(
-                    $application->applicant_email,
-                    'Home Visitation Welfare Notice - CAWS Shelter',
-                    "Following a CAWS home visitation on {$visitDateFormatted} for {$petName}, signs of improper care or neglect were recorded. Findings: {$validated['notes']}. Please address these immediately; continued neglect may result in shelter reclaim and account restriction.",
-                    [
-                        'type'           => 'home_visit_neglect_notice',
-                        'pet_id'         => (string) $application->pet_id,
-                        'application_id' => (string) $application->id,
-                    ]
-                );
-            } elseif ($validated['home_visit_condition'] === 'needs_followup') {
-                FirebaseNotificationService::sendToUser(
-                    $application->applicant_email,
-                    'Home Visitation Follow-Up - CAWS Shelter',
-                    "Our team logged a home visitation for {$petName} on {$visitDateFormatted} requiring follow-up care: {$validated['notes']}",
-                    [
-                        'type'           => 'home_visit_followup',
-                        'pet_id'         => (string) $application->pet_id,
-                        'application_id' => (string) $application->id,
-                    ]
-                );
-            }
+            FirebaseNotificationService::sendToUser(
+                $application->applicant_email,
+                'Pet Custody Reclaimed - CAWS Shelter',
+                "Following a welfare review on {$visitDateFormatted}, {$petName} has been returned to CAWS shelter custody. Reason: {$validated['notes']}",
+                [
+                    'type'           => 'pet_custody_reclaimed',
+                    'pet_id'         => (string) $application->pet_id,
+                    'application_id' => (string) $application->id,
+                ]
+            );
         }
 
-        if ($isReclaim) {
-            return back()->with('success', "{$petName} has been reclaimed after home visitation and moved back to In Shelter status.");
-        }
-
-        return back()->with('success', "Home visitation logged for {$petName} ({$conditionLabel}).");
+        return back()->with('success', "{$petName} has been reclaimed and moved back to In Shelter status.");
     }
 
     /**

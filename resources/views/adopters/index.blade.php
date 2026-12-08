@@ -31,9 +31,8 @@
              visitAppId: null,
              visitPetName: '',
              visitAdopterName: '',
-             visitActionType: 'log_visit',
              visitDate: '',
-             visitCondition: 'satisfactory',
+             visitCondition: 'neglect_observed',
              visitNotes: '',
              visitSanction: 'restricted',
 
@@ -41,9 +40,8 @@
                  this.visitAppId = appId;
                  this.visitPetName = petName || 'Adopted Pet';
                  this.visitAdopterName = adopterName || 'Adopter';
-                 this.visitActionType = 'log_visit';
                  this.visitDate = visitDate || new Date().toISOString().slice(0, 10);
-                 this.visitCondition = condition || 'satisfactory';
+                 this.visitCondition = condition || 'neglect_observed';
                  this.visitNotes = notes || '';
                  this.visitSanction = 'restricted';
                  this.showHomeVisitModal = true;
@@ -470,11 +468,11 @@
                                         <div class="flex items-center gap-1.5 shrink-0">
                                             @if(empty($app->is_pet_returned) && empty($app->is_pet_deceased))
                                                 <button type="button"
-                                                    @click='openHomeVisitModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json($app->home_visit_date ? $app->home_visit_date->format("Y-m-d") : now()->format("Y-m-d")), @json($app->home_visit_condition ?? "satisfactory"), @json($app->home_visit_notes ?? ""))'
-                                                    class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50 transition shadow-2xs cursor-pointer"
-                                                    title="Log Home Visitation or Reclaim Pet">
-                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                                                    <span>Home Visit</span>
+                                                    @click='openHomeVisitModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json(now()->format("Y-m-d")), @json("neglect_observed"), "")'
+                                                    class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition shadow-2xs cursor-pointer"
+                                                    title="Reclaim Pet to Shelter">
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                                                    <span>Reclaim Pet</span>
                                                 </button>
                                             @endif
                                             <button type="button" 
@@ -925,7 +923,7 @@
             </div>
         </div>
 
-        {{-- Modal 6: Home Visitation & Reclaim Pet Modal --}}
+        {{-- Modal 6: Reclaim Pet to Shelter Modal --}}
         <div x-show="showHomeVisitModal" x-cloak style="display: none;" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="home-visit-modal-title" role="dialog" aria-modal="true" @keydown.escape.window="showHomeVisitModal = false">
             <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
                 <div class="fixed inset-0 transition-opacity bg-black/75 backdrop-blur-xs" @click="showHomeVisitModal = false"></div>
@@ -934,7 +932,7 @@
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200/80 dark:border-white/[0.06]">
                         <div>
                             <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight" id="home-visit-modal-title">
-                                Home Visitation &amp; Pet Return
+                                Reclaim Pet to Shelter
                             </h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                                 Pet: <span class="font-bold text-[#199CA4] dark:text-[#41C1CB]" x-text="visitPetName"></span> &bull; Adopter: <span class="font-bold text-slate-700 dark:text-slate-200" x-text="visitAdopterName"></span>
@@ -945,47 +943,26 @@
 
                     <form method="POST" :action="'/adopters/applications/' + visitAppId + '/home-visit-reclaim'" class="space-y-4">
                         @csrf
-
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Visitation Outcome</label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
-                                       :class="visitActionType === 'log_visit' ? 'border-[#199CA4] bg-[#199CA4]/5 dark:bg-[#199CA4]/10' : 'border-slate-200 dark:border-white/[0.08]'">
-                                    <input type="radio" name="action_type" value="log_visit" x-model="visitActionType" class="mt-0.5 text-[#199CA4] focus:ring-[#199CA4]">
-                                    <div>
-                                        <span class="text-xs font-bold text-slate-900 dark:text-white block">Log Home Visit</span>
-                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Record checkup; keep custody with adopter.</span>
-                                    </div>
-                                </label>
-                                <label class="flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition"
-                                       :class="visitActionType === 'reclaim' ? 'border-rose-500 bg-rose-50/70 dark:bg-rose-950/30' : 'border-slate-200 dark:border-white/[0.08]'">
-                                    <input type="radio" name="action_type" value="reclaim" x-model="visitActionType" @change="visitCondition = 'neglect_observed'" class="mt-0.5 text-rose-600 focus:ring-rose-500">
-                                    <div>
-                                        <span class="text-xs font-bold text-rose-800 dark:text-rose-300 block">Reclaim Pet to Shelter</span>
-                                        <span class="text-[11px] text-rose-700 dark:text-rose-400">End custody and move pet back In Shelter.</span>
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
+                        <input type="hidden" name="action_type" value="reclaim">
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Home Visit Date</label>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Reclaim Date</label>
                                 <input type="date" name="home_visit_date" x-model="visitDate" required
-                                    class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20">
+                                    class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20">
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Observed Condition</label>
                                 <select name="home_visit_condition" x-model="visitCondition" required
-                                    class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20">
-                                    <option value="satisfactory">Satisfactory Care</option>
-                                    <option value="needs_followup">Needs Follow-Up</option>
+                                    class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20">
                                     <option value="neglect_observed">Improper Care / Neglect</option>
+                                    <option value="needs_followup">Care Non-Compliance</option>
+                                    <option value="satisfactory">Other Return Condition</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div x-show="visitActionType === 'reclaim'" class="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 space-y-2">
+                        <div class="p-3 rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-800/50 space-y-2">
                             <label class="block text-xs font-bold text-rose-800 dark:text-rose-300">Adopter Standing After Return</label>
                             <select name="adopter_sanction" x-model="visitSanction"
                                 class="w-full px-3 py-2 text-xs bg-white dark:bg-[#0C0D13] border border-rose-200 dark:border-rose-800/60 text-slate-800 dark:text-white rounded-xl focus:border-rose-500">
@@ -995,29 +972,28 @@
                                 @endif
                             </select>
                             <p class="text-[11px] text-rose-700 dark:text-rose-400 leading-relaxed">
-                                Reclaiming moves this pet to In Shelter status so veterinary staff can inspect and clear it before making it available again. Past adoption history stays preserved.
+                                Reclaiming ends adopter custody and moves this pet to In Shelter status so veterinary staff can inspect and clear it before making it available again. Past adoption history stays preserved.
                             </p>
                         </div>
 
                         <div>
                             <div class="flex items-center justify-between mb-1">
-                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Visitation Findings / Return Reason</label>
+                                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Reason for Shelter Reclaim</label>
                             </div>
                             <div class="flex flex-wrap gap-1.5 mb-2">
-                                <button type="button" @click="visitNotes = 'Pet is healthy, clean, and well-cared for during home visitation.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Healthy &amp; satisfactory</button>
-                                <button type="button" @click="visitNotes = 'Improper living condition and neglected care observed during home visitation; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition cursor-pointer">Neglect observed</button>
-                                <button type="button" @click="visitNotes = 'Adopter failed post-adoption care compliance requirements; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Care non-compliance</button>
+                                <button type="button" @click="visitCondition = 'neglect_observed'; visitNotes = 'Improper living condition and neglected care observed; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition cursor-pointer">Neglect observed</button>
+                                <button type="button" @click="visitCondition = 'needs_followup'; visitNotes = 'Adopter failed post-adoption care compliance requirements; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Care non-compliance</button>
                             </div>
-                            <textarea name="notes" rows="3" x-model="visitNotes" required placeholder="Enter inspection details, pet condition observed, or reason for shelter reclaim..."
-                                class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:bg-white dark:focus:bg-[#0C0D13] focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 transition placeholder-slate-400 dark:placeholder-slate-500 font-medium"></textarea>
+                            <textarea name="notes" rows="3" x-model="visitNotes" required placeholder="Enter pet condition observed and reason for shelter reclaim..."
+                                class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:bg-white dark:focus:bg-[#0C0D13] focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 transition placeholder-slate-400 dark:placeholder-slate-500 font-medium"></textarea>
                         </div>
 
                         <div class="pt-3 border-t border-slate-200/80 dark:border-white/[0.06] flex items-center justify-end gap-2.5">
                             <button type="button" @click="showHomeVisitModal = false" class="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] rounded-xl transition cursor-pointer">Cancel</button>
                             <button type="submit"
-                                    class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white rounded-xl shadow-xs transition cursor-pointer"
-                                    :class="visitActionType === 'reclaim' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#199CA4] hover:bg-[#13787F]'"
-                                    x-text="visitActionType === 'reclaim' ? 'Confirm Reclaim' : 'Save Home Visit'"></button>
+                                    class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white rounded-xl shadow-xs transition cursor-pointer bg-rose-600 hover:bg-rose-700">
+                                Confirm Reclaim
+                            </button>
                         </div>
                     </form>
                 </div>
