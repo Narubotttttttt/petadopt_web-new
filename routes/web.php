@@ -131,6 +131,7 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
     Route::delete('/adoption-applications/{application}', [\App\Http\Controllers\AdoptionApplicationController::class, 'destroy'])->name('adoption-applications.destroy');
 
     Route::get('/adopters', [\App\Http\Controllers\AdopterProfileController::class, 'index'])->name('adopters.index');
+    Route::post('/adopters/applications/{application}/home-visit-reclaim', [\App\Http\Controllers\AdopterProfileController::class, 'recordHomeVisitOrReclaim'])->name('adopters.home-visit-reclaim');
 
     // Health & Welfare Updates (Dedicated Post-Adoption Monitoring for Admin & Staff)
     Route::get('/health-welfare-updates', [\App\Http\Controllers\HealthWelfareUpdateController::class, 'index'])->name('health-welfare-updates.index');

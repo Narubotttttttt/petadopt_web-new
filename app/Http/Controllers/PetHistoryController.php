@@ -167,9 +167,11 @@ class PetHistoryController extends Controller
             foreach ($p->adoptionApplications as $app) {
                 $isApproved = $app->status === 'approved';
                 $isRejected = $app->status === 'rejected';
-                $eventDate = $app->approved_at ?: $app->created_at;
+                $isReturned = $app->status === 'returned';
+                $eventDate = $isReturned ? ($app->returned_at ?: $app->approved_at ?: $app->created_at) : ($app->approved_at ?: $app->created_at);
                 $statusClasses = [
                     'approved'     => 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
+                    'returned'     => 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800/60',
                     'rejected'     => 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
                     'pending'      => 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
                     'under_review' => 'bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800/60',
@@ -180,22 +182,24 @@ class PetHistoryController extends Controller
                     'event_type'  => 'adoption',
                     'badge_label' => 'Adoption: ' . ucfirst($app->status),
                     'badge_class' => $statusClasses[$app->status] ?? 'bg-slate-100 text-slate-700 border-slate-200',
-                    'title'       => $isApproved ? 'Adoption Finalized' : ($isRejected ? 'Adoption Application Rejected' : 'Adoption Application Submitted'),
+                    'title'       => $isReturned ? 'Pet Returned to Shelter' : ($isApproved ? 'Adoption Finalized' : ($isRejected ? 'Adoption Application Rejected' : 'Adoption Application Submitted')),
                     'date'        => $eventDate ? Carbon::parse($eventDate)->format('M d, Y') : 'Unknown',
                     'timestamp'   => $eventDate ? Carbon::parse($eventDate) : now(),
                     'meta'        => 'Applicant: ' . ($app->applicant_name ?: 'Applicant') . ' • App #' . $app->id,
-                    'description' => 'Adopter: ' . ($app->applicant_name ?: 'Applicant') . ' • Email: ' . ($app->applicant_email ?: '—'),
+                    'description' => 'Adopter: ' . ($app->applicant_name ?: 'Applicant') . ' • Email: ' . ($app->applicant_email ?: 'N/A') . ($isReturned && $app->return_reason ? ' • Reclaim reason: ' . $app->return_reason : ''),
                     'details'     => [
                         'applicant_name'  => $app->applicant_name,
                         'applicant_email' => $app->applicant_email,
                         'applicant_phone' => $app->applicant_phone,
                         'status'          => $app->status,
                         'approved_at'     => $app->approved_at ? Carbon::parse($app->approved_at)->format('M d, Y h:i A') : null,
+                        'returned_at'     => $app->returned_at ? Carbon::parse($app->returned_at)->format('M d, Y h:i A') : null,
+                        'return_reason'   => $app->return_reason,
                         'staff_name'      => $app->staff_name ?: ($app->staff?->name ?: 'Staff'),
                         'evaluator_name'  => $app->evaluator_name ?: ($app->staff_name ?: 'Shelter Staff'),
                         'contract_url'    => $app->contract_pdf_path ? route('adoption-applications.contract', $app->id) : null,
                         'action_url'      => route('adoption-applications.show', $app),
-                        'notes'           => $app->evaluation_notes ?: ($app->message ?: 'No additional notes.'),
+                        'notes'           => $isReturned ? ($app->return_reason ?: 'Returned to shelter custody.') : ($app->evaluation_notes ?: ($app->message ?: 'No additional notes.')),
                     ],
                 ]);
             }

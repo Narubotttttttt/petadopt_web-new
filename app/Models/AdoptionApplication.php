@@ -52,6 +52,13 @@ class AdoptionApplication extends Model
         'kapon_instructions',
         'kapon_completed_at',
         'kapon_attending_vet',
+        'home_visit_date',
+        'home_visit_condition',
+        'home_visit_notes',
+        'home_visited_by',
+        'returned_at',
+        'returned_by',
+        'return_reason',
     ];
 
     protected $casts = [
@@ -62,6 +69,8 @@ class AdoptionApplication extends Model
         'documents_verified_at'  => 'datetime',
         'kapon_scheduled_date'   => 'datetime',
         'kapon_completed_at'     => 'datetime',
+        'home_visit_date'        => 'date',
+        'returned_at'            => 'datetime',
         'id_document_verified'   => 'boolean',
         'barangay_cert_verified' => 'boolean',
         'compatibility_score'    => 'float',
@@ -106,6 +115,10 @@ class AdoptionApplication extends Model
     {
         if ($this->status === 'rejected') {
             return $this->is_archived_due_to_adoption ? 'Archived' : 'Rejected';
+        }
+
+        if ($this->status === 'returned') {
+            return 'Returned';
         }
 
         if ($this->status === 'approved') {
@@ -324,6 +337,16 @@ class AdoptionApplication extends Model
     public function documentVerifier()
     {
         return $this->belongsTo(User::class, 'documents_verified_by');
+    }
+
+    public function homeVisitor()
+    {
+        return $this->belongsTo(User::class, 'home_visited_by');
+    }
+
+    public function returnedByUser()
+    {
+        return $this->belongsTo(User::class, 'returned_by');
     }
 
     /**
