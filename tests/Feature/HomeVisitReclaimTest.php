@@ -134,6 +134,31 @@ class HomeVisitReclaimTest extends TestCase
         $historyPage = $this->actingAs($admin)->get(route('pet-history.index', ['pet_id' => $pet->id]));
         $historyPage->assertStatus(200);
         $historyPage->assertSee('Pet Returned to Shelter', false);
+
+        // Mobile API reflects returned custody cleanly without triggering active booster reminders
+        $apiApps = $this->actingAs($data['adopter'], 'sanctum')->getJson('/api/my-applications');
+        $apiApps->assertOk();
+        $apiApp = collect($apiApps->json('data'))->firstWhere('id', $app->id);
+        $this->assertNotNull($apiApp);
+        $this->assertSame('returned', $apiApp['status']);
+        $this->assertTrue($apiApp['is_returned']);
+        $this->assertTrue($apiApp['is_archived']);
+        $this->assertFalse($apiApp['is_finalized']);
+        $this->assertFalse($apiApp['contract_unlocked']);
+
+        \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => now()->subDays(10)->toDateString(),
+            'category' => 'vaccination',
+            'vaccine_name' => 'Rabies Vaccine',
+            'next_due_date' => now()->addDays(5)->toDateString(),
+            'administered_by' => 'CAWS Vet',
+            'created_by' => $admin->id,
+        ]);
+
+        $reminders = $this->actingAs($data['adopter'], 'sanctum')->getJson('/api/vaccine-reminders');
+        $reminders->assertOk();
+        $this->assertEmpty($reminders->json('data'));
     }
 
     public function test_staff_reclaim_sanction_caps_at_restricted_and_prevents_double_reclaim(): void

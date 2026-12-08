@@ -525,7 +525,8 @@ class AdoptionApiController extends Controller
                 function ($app) {
                     $isPetAdopted = $app->pet && $app->pet->status === 'adopted';
                     $isAdoptedByOther = $isPetAdopted && ! $app->is_finalized;
-                    $isArchived = ($app->status === 'rejected' || $isAdoptedByOther || (bool)$app->is_archived_due_to_adoption);
+                    $isReturned = $app->status === 'returned';
+                    $isArchived = ($app->status === 'rejected' || $isReturned || $isAdoptedByOther || (bool)$app->is_archived_due_to_adoption);
 
                     if ($isArchived) {
                         return 4; // Archived at bottom
@@ -558,9 +559,11 @@ class AdoptionApiController extends Controller
                 }
 
                 $isApproved = $app->status === 'approved';
+                $isReturned = $app->status === 'returned';
                 $isPetAdopted = $pet && $pet->status === 'adopted';
                 $isAdoptedByOther = $isPetAdopted && ! $app->is_finalized;
-                $isArchived = ($app->status === 'rejected' || $isAdoptedByOther || (bool)$app->is_archived_due_to_adoption);
+                $isArchived = ($app->status === 'rejected' || $isReturned || $isAdoptedByOther || (bool)$app->is_archived_due_to_adoption);
+                $isFinalizedActive = !$isReturned && (bool)$app->is_finalized;
 
                 $proposedName = null;
                 if ($app->message && preg_match('/Proposed Pet Name:\s*([^\r\n]+)/i', $app->message, $matches)) {
@@ -614,6 +617,9 @@ class AdoptionApiController extends Controller
                     'status'           => $app->status,
                     'display_status'   => $app->display_status,
                     'displayStatus'    => $app->display_status,
+                    'is_returned'      => $isReturned,
+                    'returned_at'      => $app->returned_at ? $app->returned_at->format('M d, Y') : null,
+                    'return_reason'    => $app->return_reason,
                     'isAdoptedByOther' => $isAdoptedByOther,
                     'is_archived'      => $isArchived,
                     'isArchived'       => $isArchived,
@@ -633,12 +639,12 @@ class AdoptionApiController extends Controller
                     'signed_at'        => $app->signed_at ? $app->signed_at->format('M d, Y h:i A') : null,
                     'is_signed'        => !empty($app->signature_path),
                     'is_pre_signed'    => !empty($app->signature_path),
-                    'is_finalized'     => (bool)$app->is_finalized,
-                    'isFinalized'      => (bool)$app->is_finalized,
-                    'requires_naming'  => $requiresNaming,
-                    'requiresNaming'   => $requiresNaming,
-                    'contract_unlocked'=> (bool)$app->is_finalized,
-                    'contractUnlocked' => (bool)$app->is_finalized,
+                    'is_finalized'     => $isFinalizedActive,
+                    'isFinalized'      => $isFinalizedActive,
+                    'requires_naming'  => !$isReturned && $requiresNaming,
+                    'requiresNaming'   => !$isReturned && $requiresNaming,
+                    'contract_unlocked'=> $isFinalizedActive,
+                    'contractUnlocked' => $isFinalizedActive,
                     'documents_verified' => !empty($app->documents_verified_at),
                     'documentsVerified'  => !empty($app->documents_verified_at),
                     'documents_verified_at' => $app->documents_verified_at ? $app->documents_verified_at->format('M d, Y h:i A') : null,
@@ -811,6 +817,7 @@ class AdoptionApiController extends Controller
         $user = $request->user();
 
         $petIds = AdoptionApplication::where('applicant_email', $user->email)
+            ->where('status', '!=', 'returned')
             ->where(function ($q) {
                 $q->where(function ($finalized) {
                     $finalized->whereNotNull('staff_signature_path')
