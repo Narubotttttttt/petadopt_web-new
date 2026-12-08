@@ -94,6 +94,34 @@
                 date: '{{ old('date', $medicalLog->date?->format('Y-m-d') ?? now()->format('Y-m-d')) }}',
                 administeredBy: '{{ old('administered_by', $medicalLog->administered_by ?: Auth::user()->name) }}',
                 nextDueDate: '{{ old('next_due_date', optional($medicalLog->next_due_date)->format('Y-m-d') ?? '') }}',
+                dogVaccines: [
+                    '5-in-1 (DHPP)',
+                    '6-in-1 (DHLPP)',
+                    '8-in-1 (DHLPPC)',
+                    'Anti-Rabies',
+                    'Bordetella (Kennel Cough)',
+                    'Canine Parvovirus (CPV)'
+                ],
+                catVaccines: [
+                    '4-in-1 (FVRCP)',
+                    '3-in-1 (FVRCP)',
+                    'Anti-Rabies',
+                    'FeLV (Feline Leukemia)'
+                ],
+                dewormingPresets: [
+                    'Pyrantel Embonate',
+                    'Canex Puppy/Dog',
+                    'Drontal Plus',
+                    'Heartgard Plus',
+                    'Broadline (Feline Spot-on)',
+                    'Anthelmintic Dewormer'
+                ],
+                get vaccinePresets() {
+                    const petType = (this.selectedPet?.type || '').toLowerCase();
+                    if (petType === 'cat') return this.catVaccines;
+                    if (petType === 'dog') return this.dogVaccines;
+                    return Array.from(new Set([...this.dogVaccines, ...this.catVaccines]));
+                },
 
                 init() {
                     if (this.selectedPetId) {
@@ -352,55 +380,33 @@
                             <span class="text-[11px] text-slate-400">Select preset or type custom</span>
                         </div>
 
-                        {{-- Quick Select Chips --}}
+                        {{-- Quick Select Chips (Synced with Readiness Clearance Modal) --}}
                         <div class="flex flex-wrap gap-1.5 pt-1">
                             <template x-if="category === 'vaccination'">
                                 <div class="flex flex-wrap gap-1.5">
-                                    @php
-                                        $vaccinePresets = [
-                                            '5-in-1 (DHPP)',
-                                            '6-in-1',
-                                            '8-in-1',
-                                            'Anti-Rabies',
-                                            'Bordetella (Kennel Cough)',
-                                            '4-in-1 (FVRCP)',
-                                            'FeLV',
-                                        ];
-                                    @endphp
-                                    @foreach($vaccinePresets as $vp)
+                                    <template x-for="vp in vaccinePresets" :key="vp">
                                         <button 
                                             type="button" 
-                                            @click="vaccineName = '{{ $vp }}'"
-                                            :class="vaccineName === '{{ $vp }}' ? 'bg-[#199CA4] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 border border-slate-200 dark:border-white/[0.08]'"
+                                            @click="vaccineName = vp"
+                                            :class="vaccineName === vp ? 'bg-[#199CA4] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 border border-slate-200 dark:border-white/[0.08]'"
                                             class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
-                                        >
-                                            {{ $vp }}
-                                        </button>
-                                    @endforeach
+                                            x-text="vp"
+                                        ></button>
+                                    </template>
                                 </div>
                             </template>
 
                             <template x-if="category === 'deworming'">
                                 <div class="flex flex-wrap gap-1.5">
-                                    @php
-                                        $dewormingPresets = [
-                                            'Canex Puppy/Dog',
-                                            'Pyrantel Embonate',
-                                            'Drontal Plus',
-                                            'Heartgard Plus',
-                                            'Milbemax',
-                                        ];
-                                    @endphp
-                                    @foreach($dewormingPresets as $dp)
+                                    <template x-for="dp in dewormingPresets" :key="dp">
                                         <button 
                                             type="button" 
-                                            @click="vaccineName = '{{ $dp }}'"
-                                            :class="vaccineName === '{{ $dp }}' ? 'bg-[#4F46E5] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 border border-slate-200 dark:border-white/[0.08]'"
+                                            @click="vaccineName = dp"
+                                            :class="vaccineName === dp ? 'bg-[#4F46E5] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 border border-slate-200 dark:border-white/[0.08]'"
                                             class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
-                                        >
-                                            {{ $dp }}
-                                        </button>
-                                    @endforeach
+                                            x-text="dp"
+                                        ></button>
+                                    </template>
                                 </div>
                             </template>
                         </div>
@@ -409,7 +415,7 @@
                             type="text" 
                             name="vaccine_name" 
                             x-model="vaccineName"
-                            :placeholder="category === 'vaccination' ? 'e.g. 5-in-1 (DHPP), Anti-Rabies, 6-in-1...' : 'e.g. Canex, Pyrantel Embonate...'"
+                            :placeholder="category === 'vaccination' ? 'e.g. 5-in-1 (DHPP), 6-in-1 (DHLPP), Anti-Rabies...' : 'e.g. Pyrantel Embonate, Canex Puppy/Dog, Broadline...'"
                             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs mt-2"
                         >
                     </div>
