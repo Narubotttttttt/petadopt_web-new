@@ -23,6 +23,13 @@ class AdoptionApplicationController extends Controller
             $queryParams['status'] = 'pending';
             return redirect()->route('adoption-applications.index', $queryParams);
         }
+        if ($activeTab === 'kapon') {
+            return redirect()->route('health-welfare-updates.index', array_filter([
+                'tab'          => 'kapon_queue',
+                'kapon_filter' => $request->query('kapon_filter'),
+                'search'       => $request->query('search'),
+            ], fn ($v) => $v !== null && $v !== ''));
+        }
         $search = trim($request->query('search', ''));
 
         // Base query with relations
@@ -56,12 +63,7 @@ class AdoptionApplicationController extends Controller
         $countPending = (clone $countQuery)->whereIn('status', ['pending', 'under_review'])->count();
         $countScheduled = (clone $countQuery)->where('status', 'approved')->whereNull('documents_verified_at')->count();
         $countFinalized = (clone $countQuery)->whereNotNull('documents_verified_at')->count();
-        $countKapon = (clone $countQuery)->whereNotNull('documents_verified_at')->whereIn('kapon_status', ['awaiting_schedule', 'scheduled'])->count();
-        $countKaponAwaiting = (clone $countQuery)->whereNotNull('documents_verified_at')->where('kapon_status', 'awaiting_schedule')->count();
-        $countKaponScheduled = (clone $countQuery)->whereNotNull('documents_verified_at')->where('kapon_status', 'scheduled')->count();
         $countRejected = (clone $countQuery)->where('status', 'rejected')->count();
-
-        $kaponFilter = $request->query('kapon_filter', 'all');
 
         // Apply status filter based on active tab
         $query = clone $baseQuery;
@@ -71,15 +73,6 @@ class AdoptionApplicationController extends Controller
                 break;
             case 'finalized':
                 $query->whereNotNull('documents_verified_at');
-                break;
-            case 'kapon':
-                if ($kaponFilter === 'awaiting') {
-                    $query->whereNotNull('documents_verified_at')->where('kapon_status', 'awaiting_schedule');
-                } elseif ($kaponFilter === 'scheduled') {
-                    $query->whereNotNull('documents_verified_at')->where('kapon_status', 'scheduled');
-                } else {
-                    $query->whereNotNull('documents_verified_at')->whereIn('kapon_status', ['awaiting_schedule', 'scheduled']);
-                }
                 break;
             case 'rejected':
                 $query->where('status', 'rejected');
@@ -135,15 +128,12 @@ class AdoptionApplicationController extends Controller
             'today_pending'   => $countTodayPending,
             'scheduled'       => $countScheduled,
             'finalized'       => $countFinalized,
-            'kapon'           => $countKapon,
-            'kapon_awaiting'  => $countKaponAwaiting,
-            'kapon_scheduled' => $countKaponScheduled,
             'rejected'        => $countRejected,
         ];
 
         $latestId = AdoptionApplication::max('id') ?? 0;
 
-        return view('adoption-applications.index', compact('applications', 'activeTab', 'search', 'counts', 'hasUnseenPending', 'newBadgeCount', 'latestId', 'kaponFilter'));
+        return view('adoption-applications.index', compact('applications', 'activeTab', 'search', 'counts', 'hasUnseenPending', 'newBadgeCount', 'latestId'));
     }
 
     /**
@@ -161,9 +151,6 @@ class AdoptionApplicationController extends Controller
             ->count();
         $countScheduled = AdoptionApplication::where('status', 'approved')->whereNull('documents_verified_at')->count();
         $countFinalized = AdoptionApplication::whereNotNull('documents_verified_at')->count();
-        $countKapon = AdoptionApplication::whereNotNull('documents_verified_at')->whereIn('kapon_status', ['awaiting_schedule', 'scheduled'])->count();
-        $countKaponAwaiting = AdoptionApplication::whereNotNull('documents_verified_at')->where('kapon_status', 'awaiting_schedule')->count();
-        $countKaponScheduled = AdoptionApplication::whereNotNull('documents_verified_at')->where('kapon_status', 'scheduled')->count();
         $countRejected = AdoptionApplication::where('status', 'rejected')->count();
 
         $latestPendingId = AdoptionApplication::whereIn('status', ['pending', 'under_review'])->max('id') ?? 0;
@@ -211,9 +198,6 @@ class AdoptionApplicationController extends Controller
                 'today_pending'   => $countTodayPending,
                 'scheduled'       => $countScheduled,
                 'finalized'       => $countFinalized,
-                'kapon'           => $countKapon,
-                'kapon_awaiting'  => $countKaponAwaiting,
-                'kapon_scheduled' => $countKaponScheduled,
                 'rejected'        => $countRejected,
             ],
         ]);

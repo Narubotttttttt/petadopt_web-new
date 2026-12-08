@@ -2004,7 +2004,14 @@ class AdoptionApplicationTest extends TestCase
             'kapon_instructions' => 'Fast 8 hours',
         ]);
 
-        $response = $this->actingAs($staff)->get(route('adoption-applications.index', ['status' => 'kapon']));
+        $requestsIndex = $this->actingAs($staff)->get(route('adoption-applications.index'));
+        $requestsIndex->assertStatus(200);
+        $requestsIndex->assertDontSeeText('Kapon Queue');
+
+        $redirectResponse = $this->actingAs($staff)->get(route('adoption-applications.index', ['status' => 'kapon']));
+        $redirectResponse->assertRedirect(route('health-welfare-updates.index', ['tab' => 'kapon_queue']));
+
+        $response = $this->actingAs($staff)->get(route('health-welfare-updates.index', ['tab' => 'kapon_queue']));
         $response->assertStatus(200);
 
         // Header & Titles
@@ -2017,7 +2024,7 @@ class AdoptionApplicationTest extends TestCase
         $response->assertSee('Adopted Pet');
         $response->assertSee('Adopter Details');
         $response->assertSee('Handover Date');
-        $response->assertSee('Kapon Status & Wait Time', false);
+        $response->assertSee('Kapon Status &amp; Wait Time', false);
         $response->assertSee('Event Schedule');
 
         // Content
@@ -2089,13 +2096,13 @@ class AdoptionApplicationTest extends TestCase
         ]);
 
         // Filter: awaiting
-        $responseAwaiting = $this->actingAs($staff)->get(route('adoption-applications.index', ['status' => 'kapon', 'kapon_filter' => 'awaiting']));
+        $responseAwaiting = $this->actingAs($staff)->get(route('health-welfare-updates.index', ['tab' => 'kapon_queue', 'kapon_filter' => 'awaiting']));
         $responseAwaiting->assertStatus(200);
         $responseAwaiting->assertSee('Simba');
         $responseAwaiting->assertDontSee('Nala');
 
         // Filter: scheduled
-        $responseScheduled = $this->actingAs($staff)->get(route('adoption-applications.index', ['status' => 'kapon', 'kapon_filter' => 'scheduled']));
+        $responseScheduled = $this->actingAs($staff)->get(route('health-welfare-updates.index', ['tab' => 'kapon_queue', 'kapon_filter' => 'scheduled']));
         $responseScheduled->assertStatus(200);
         $responseScheduled->assertSee('Nala');
         $responseScheduled->assertDontSee('Simba');

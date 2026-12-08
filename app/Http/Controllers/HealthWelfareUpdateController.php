@@ -22,7 +22,10 @@ class HealthWelfareUpdateController extends Controller
 {
     public function index(Request $request): View
     {
-        $tab              = $request->query('tab', $request->filled('verify_log_id') ? 'vet_proofs' : 'monthly_updates'); // 'monthly_updates', 'vet_proofs', or 'pet_dedications'
+        $tab              = $request->query('tab', $request->filled('verify_log_id') ? 'vet_proofs' : 'monthly_updates'); // 'monthly_updates', 'vet_proofs', 'pet_dedications', or 'kapon_queue'
+        if ($tab === 'kapon') {
+            $tab = 'kapon_queue';
+        }
         $search           = trim((string) $request->query('search', ''));
         $status           = $request->query('status', 'all'); // all, healthy, minor_issue, under_treatment
         $species          = $request->query('species', 'all'); // all, dog, cat
@@ -30,6 +33,7 @@ class HealthWelfareUpdateController extends Controller
         $submission       = $request->query('submission', 'all'); // all, submitted, missing
         $vetStatus        = $request->query('vet_status', 'all'); // all, pending, verified, rejected
         $dedicationFilter = $request->query('dedication_filter', 'all'); // all, pending, cleared, neglect
+        $kaponFilter      = $request->query('kapon_filter', 'all'); // all, awaiting, scheduled
 
         $defaultMonth = ($tab === 'monthly_updates') ? now()->format('Y-m') : 'all';
         $rawMonth = trim((string) $request->query('month', $defaultMonth));
@@ -215,6 +219,59 @@ class HealthWelfareUpdateController extends Controller
 
         $dedications = $dedicationQuery->latest('created_at')->paginate(12, ['*'], 'dedication_page')->withQueryString();
 
+        // Kapon Queue (Post-handover spay/neuter pipeline for active un-neutered living pets)
+        $deceasedPetIdsForKapon = PetHealthUpdate::where('health_status', 'deceased')
+            ->pluck('pet_id')
+            ->filter()
+            ->unique()
+            ->all();
+
+        $kaponBaseQuery = AdoptionApplication::with(['pet', 'user'])
+            ->where('status', 'approved')
+            ->whereNotNull('documents_verified_at')
+            ->whereHas('pet', function ($petQ) use ($deceasedPetIdsForKapon) {
+                $petQ->where('status', '!=', 'deceased')
+                     ->where(function ($q) {
+                         $q->where('is_neutered', false)->orWhereNull('is_neutered');
+                     });
+                if (! empty($deceasedPetIdsForKapon)) {
+                    $petQ->whereNotIn('id', $deceasedPetIdsForKapon);
+                }
+            })
+            ->where(function ($q) {
+                $q->whereNull('kapon_status')->orWhere('kapon_status', '!=', 'completed');
+            });
+
+        $kaponQueueCount     = (clone $kaponBaseQuery)->count();
+        $kaponScheduledCount = (clone $kaponBaseQuery)->where('kapon_status', 'scheduled')->count();
+        $kaponAwaitingCount  = max(0, $kaponQueueCount - $kaponScheduledCount);
+
+        $kaponQuery = clone $kaponBaseQuery;
+        if ($monthStart && $monthEnd && $tab === 'kapon_queue') {
+            $this->applyMonthDateFilter($kaponQuery, 'documents_verified_at', $monthStart, $monthEnd);
+        }
+        if (! empty($search)) {
+            $kaponQuery->where(function ($q) use ($search) {
+                $q->where('applicant_name', 'like', "%{$search}%")
+                  ->orWhere('applicant_email', 'like', "%{$search}%")
+                  ->orWhere('applicant_phone', 'like', "%{$search}%")
+                  ->orWhereHas('pet', function ($petQ) use ($search) {
+                      $petQ->where('name', 'like', "%{$search}%")
+                           ->orWhere('breed', 'like', "%{$search}%")
+                           ->orWhere('type', 'like', "%{$search}%");
+                  });
+            });
+        }
+        if ($kaponFilter === 'awaiting') {
+            $kaponQuery->where(function ($q) {
+                $q->whereNull('kapon_status')->orWhere('kapon_status', '!=', 'scheduled');
+            });
+        } elseif ($kaponFilter === 'scheduled') {
+            $kaponQuery->where('kapon_status', 'scheduled');
+        }
+
+        $kaponQueue = $kaponQuery->latest('documents_verified_at')->paginate(12, ['*'], 'kapon_page')->withQueryString();
+
         // Vet Proofs KPI counts
         $totalVetLogsCount     = MedicalLog::where('is_external', true)->count();
         $pendingVetLogsCount   = MedicalLog::where('is_external', true)->where('verification_status', 'pending')->count();
@@ -264,6 +321,11 @@ class HealthWelfareUpdateController extends Controller
             'allTimeReportsCount',
             'vetStatus',
             'dedicationFilter',
+            'kaponFilter',
+            'kaponQueue',
+            'kaponQueueCount',
+            'kaponAwaitingCount',
+            'kaponScheduledCount',
             'totalVetLogsCount',
             'pendingVetLogsCount',
             'verifiedVetLogsCount',

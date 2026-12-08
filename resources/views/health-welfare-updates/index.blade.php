@@ -57,6 +57,29 @@
              panStartY: 0,
              touchDistance: 0,
 
+             showKaponModal: false,
+             kaponAppId: null,
+             kaponPetName: '',
+             kaponApplicantName: '',
+             kaponScheduledDate: '',
+             kaponVenue: 'Limketkai Mall (CAWS Kapon Event)',
+             kaponInstructions: 'Strictly fast pet: no food or water 8-10 hours prior to surgery.',
+
+             openKaponModal(appId, petName, applicantName, schedDate = '', venue = '', instructions = '') {
+                 this.kaponAppId = appId;
+                 this.kaponPetName = petName || 'Pet';
+                 this.kaponApplicantName = applicantName || 'Adopter';
+                 this.kaponScheduledDate = schedDate || '';
+                 this.kaponVenue = venue || 'Limketkai Mall (CAWS Kapon Event)';
+                 this.kaponInstructions = instructions || 'Strictly fast pet: no food or water 8-10 hours prior to surgery.';
+                 this.showKaponModal = true;
+             },
+
+             closeKaponModal() {
+                 this.showKaponModal = false;
+                 this.kaponAppId = null;
+             },
+
              init() {
                  @if(!empty($autoVerifyLogPayload))
                      this.$nextTick(() => {
@@ -367,6 +390,8 @@
                     Vaccination Updates
                 @elseif(($tab ?? 'monthly_updates') === 'pet_dedications')
                     Pet Dedications & Memorials
+                @elseif(($tab ?? 'monthly_updates') === 'kapon_queue')
+                    Post-Adoption Kapon Queue
                 @else
                     Monthly Pet Updates Report
                 @endif
@@ -391,6 +416,16 @@
                         {{ $pendingDeceasedCount }} Awaiting Review
                     </span>
                 @endif
+            @elseif(($tab ?? 'monthly_updates') === 'kapon_queue')
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#199CA4]/10 text-[#199CA4] dark:bg-[#199CA4]/20 dark:text-[#41C1CB] border border-[#199CA4]/20 dark:border-[#41C1CB]/30">
+                    {{ $kaponQueueCount ?? 0 }} {{ Str::plural('Pet', $kaponQueueCount ?? 0) }}
+                </span>
+                @if(($kaponAwaitingCount ?? 0) > 0)
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        {{ $kaponAwaitingCount }} Awaiting Schedule
+                    </span>
+                @endif
             @else
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#199CA4]/10 text-[#199CA4] dark:bg-[#199CA4]/20 dark:text-[#41C1CB] border border-[#199CA4]/20 dark:border-[#41C1CB]/30">
                     {{ $totalReports }} {{ Str::plural('Record', $totalReports) }}
@@ -407,14 +442,14 @@
         {{-- Health & Welfare Navigation Tabs (Transferred below title) --}}
         <div class="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200 dark:border-white/[0.08]">
             <a href="{{ route($reportBaseRoute, ['tab' => 'monthly_updates']) }}" 
-               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
                 <svg class="w-3.5 h-3.5 {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span>Monthly Pet Updates</span>
                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300' }}">{{ $allTimeReportsCount ?? $totalReports }}</span>
             </a>
 
             <a href="{{ route($reportBaseRoute, ['tab' => 'vet_proofs']) }}" 
-               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition {{ ($tab ?? 'monthly_updates') === 'vet_proofs' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ ($tab ?? 'monthly_updates') === 'vet_proofs' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
                 <svg class="w-3.5 h-3.5 {{ ($tab ?? 'monthly_updates') === 'vet_proofs' ? 'text-white' : 'text-[#199CA4]' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                 <span>Vaccination updates</span>
                 @if(($pendingVetLogsCount ?? 0) > 0)
@@ -425,7 +460,7 @@
             </a>
 
             <a href="{{ route($reportBaseRoute, ['tab' => 'pet_dedications']) }}" 
-               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition {{ ($tab ?? 'monthly_updates') === 'pet_dedications' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ ($tab ?? 'monthly_updates') === 'pet_dedications' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
                 <svg class="w-3.5 h-3.5 {{ ($tab ?? 'monthly_updates') === 'pet_dedications' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
                 <span>Pet Dedications</span>
                 @if(($pendingDeceasedCount ?? 0) > 0)
@@ -433,6 +468,13 @@
                 @else
                     <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ ($tab ?? 'monthly_updates') === 'pet_dedications' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300' }}">{{ $totalDedicationsCount ?? 0 }}</span>
                 @endif
+            </a>
+
+            <a href="{{ route($reportBaseRoute, ['tab' => 'kapon_queue']) }}" 
+               class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ ($tab ?? 'monthly_updates') === 'kapon_queue' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
+                <svg class="w-3.5 h-3.5 {{ ($tab ?? 'monthly_updates') === 'kapon_queue' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <span>Kapon Queue</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ ($tab ?? 'monthly_updates') === 'kapon_queue' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300' }}">{{ $kaponQueueCount ?? 0 }}</span>
             </a>
         </div>
 
@@ -1214,6 +1256,294 @@
     @if($dedications->hasPages())
         <div class="p-4 bg-white dark:bg-[#12141C] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-xs">
             {{ $dedications->links() }}
+        </div>
+    @endif
+
+@elseif(($tab ?? 'monthly_updates') === 'kapon_queue')
+    {{-- ==================== KAPON QUEUE TAB ==================== --}}
+
+    {{-- Sub-Filter Metric Cards --}}
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <a href="{{ route($reportBaseRoute, ['tab' => 'kapon_queue', 'kapon_filter' => 'all', 'month' => $selectedMonth ?? 'all', 'search' => $search]) }}"
+           class="group p-4 rounded-2xl border transition-all duration-200 shadow-2xs {{ ($kaponFilter ?? 'all') === 'all' ? 'bg-[#199CA4]/10 border-[#199CA4] dark:border-[#41C1CB] ring-1 ring-[#199CA4]' : 'bg-white dark:bg-[#12141C] border-slate-200/80 dark:border-white/[0.07] hover:border-slate-300 dark:hover:border-white/[0.15]' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold {{ ($kaponFilter ?? 'all') === 'all' ? 'text-[#199CA4] dark:text-[#41C1CB]' : 'text-slate-600 dark:text-slate-400' }}">All in Kapon Queue</span>
+                <span class="w-2 h-2 rounded-full bg-[#199CA4]"></span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-slate-900 dark:text-white">{{ $kaponQueueCount ?? 0 }}</span>
+                <span class="text-[11px] text-slate-400">Adopted pets needing surgery or scheduled</span>
+            </div>
+        </a>
+
+        <a href="{{ route($reportBaseRoute, ['tab' => 'kapon_queue', 'kapon_filter' => 'awaiting', 'month' => $selectedMonth ?? 'all', 'search' => $search]) }}"
+           class="group p-4 rounded-2xl border transition-all duration-200 shadow-2xs {{ ($kaponFilter ?? 'all') === 'awaiting' ? 'bg-amber-500/10 border-amber-500 ring-1 ring-amber-500' : 'bg-white dark:bg-[#12141C] border-slate-200/80 dark:border-white/[0.07] hover:border-slate-300 dark:hover:border-white/[0.15]' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold {{ ($kaponFilter ?? 'all') === 'awaiting' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400' }}">Awaiting Schedule</span>
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-amber-600 dark:text-amber-400">{{ $kaponAwaitingCount ?? 0 }}</span>
+                <span class="text-[11px] text-slate-400">Needs clinic batch date assigned</span>
+            </div>
+        </a>
+
+        <a href="{{ route($reportBaseRoute, ['tab' => 'kapon_queue', 'kapon_filter' => 'scheduled', 'month' => $selectedMonth ?? 'all', 'search' => $search]) }}"
+           class="group p-4 rounded-2xl border transition-all duration-200 shadow-2xs {{ ($kaponFilter ?? 'all') === 'scheduled' ? 'bg-[#199CA4]/10 border-[#199CA4] ring-1 ring-[#199CA4]' : 'bg-white dark:bg-[#12141C] border-slate-200/80 dark:border-white/[0.07] hover:border-slate-300 dark:hover:border-white/[0.15]' }}">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold {{ ($kaponFilter ?? 'all') === 'scheduled' ? 'text-[#199CA4] dark:text-[#41C1CB]' : 'text-slate-600 dark:text-slate-400' }}">Confirmed Appointments</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-[#199CA4] dark:text-[#41C1CB]">{{ $kaponScheduledCount ?? 0 }}</span>
+                <span class="text-[11px] text-slate-400">Surgery date & venue confirmed</span>
+            </div>
+        </a>
+    </div>
+
+    {{-- Month & Search Toolbar --}}
+    <div class="bg-white dark:bg-[#12141C] p-3 sm:p-4 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-200/80 dark:border-white/[0.07]">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-slate-800 dark:text-white tracking-tight">Post-Adoption Kapon (Spay / Neuter) Queue</h2>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Manage post-handover spay & neuter schedules, wait times, and completions.</p>
+            </div>
+
+            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto flex-wrap sm:flex-nowrap">
+                <input type="hidden" name="tab" value="kapon_queue">
+                @if(($kaponFilter ?? 'all') !== 'all')
+                    <input type="hidden" name="kapon_filter" value="{{ $kaponFilter }}">
+                @endif
+                <select name="month" onchange="this.form.submit()" aria-label="Filter kapon queue by handover month"
+                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                    @endforeach
+                </select>
+                <div class="relative flex-1 sm:w-64 md:w-72">
+                    <input type="text"
+                           name="search"
+                           value="{{ $search }}"
+                           placeholder="Search pet, adopter, phone..."
+                           class="w-full pl-9 {{ !empty($search) ? 'pr-8' : 'pr-3' }} py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 transition placeholder-slate-400 dark:placeholder-slate-500 font-medium">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    @if(!empty($search))
+                        <a href="{{ route($reportBaseRoute, ['tab' => 'kapon_queue', 'kapon_filter' => $kaponFilter ?? 'all', 'month' => $selectedMonth ?? 'all']) }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold" title="Clear search">
+                            &times;
+                        </a>
+                    @endif
+                </div>
+                <button type="submit" class="px-4 py-2 bg-[#199CA4] hover:bg-[#13787F] text-white text-xs sm:text-sm font-bold rounded-xl transition shadow-xs shrink-0 cursor-pointer">
+                    Search
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {{-- Desktop Data Table --}}
+    <div class="bg-white dark:bg-[#12141C] rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/[0.07] shadow-xs overflow-hidden">
+        <div class="hidden md:block overflow-x-auto">
+            <table class="min-w-full text-left border-collapse">
+                <thead class="bg-slate-50/80 dark:bg-[#171923] border-b border-slate-200/80 dark:border-white/[0.06]">
+                    <tr>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Adopted Pet</th>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Adopter Details</th>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Handover Date</th>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Kapon Status &amp; Wait Time</th>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Event Schedule</th>
+                        <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                    @forelse($kaponQueue as $application)
+                        @php
+                            $kPet = $application->pet;
+                            $kPetImg = $kPet?->photo_url ?: ($kPet?->photo_path ? asset('storage/' . ltrim($kPet->photo_path, '/')) : null);
+                            $kPetName = $kPet?->name ?: ('Pet no. ' . ($kPet?->id ?? $application->pet_id));
+                            $daysWaiting = $application->documents_verified_at ? (int) $application->documents_verified_at->diffInDays(now()) : 0;
+                            $isScheduled = $application->kapon_status === 'scheduled';
+                        @endphp
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-[#181A24] text-xs sm:text-sm transition-colors">
+                            <td class="px-3.5 py-3.5 whitespace-nowrap text-slate-900 dark:text-white font-extrabold">
+                                <div class="flex items-center gap-2.5">
+                                    @if($kPetImg)
+                                        <div class="w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-[#171923]">
+                                            <img src="{{ $kPetImg }}" alt="{{ $kPetName }}" class="w-full h-full object-cover">
+                                        </div>
+                                    @else
+                                        <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-slate-400 border border-slate-200 dark:border-white/[0.08] flex items-center justify-center shrink-0">
+                                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 512 512"><path d="M226.5 92.9c14.3 42.9-.3 86.2-32.6 96.8s-70.1-15.6-84.4-58.5s.3-86.2 32.6-96.8s70.1 15.6 84.4 58.5zM100.4 198.6c18.9 32.4 14.3 70.1-10.2 84.1s-59.7-.9-78.5-33.3S-2.7 179.3 21.8 165.3s59.7 .9 78.5 33.3zM69.2 401.2C121.6 259.9 214.7 224 256 224s134.4 35.9 186.8 177.2c3.6 9.7 5.2 20.1 5.2 30.5l0 1.6c0 25.8-20.9 46.7-46.7 46.7c-11.5 0-22.9-1.4-34-4.2l-88-22c-15.3-3.8-31.3-3.8-46.6 0l-88 22c-11.1 2.8-22.5 4.2-34 4.2C84.9 480 64 459.1 64 433.3l0-1.6c0-10.4 1.6-20.8 5.2-30.5zM421.8 282.7c-24.5-14-29.1-51.7-10.2-84.1s54-47.3 78.5-33.3s29.1 51.7 10.2 84.1s-54 47.3-78.5 33.3zM318.1 189.7c-32.3-10.6-46.9-53.9-32.6-96.8s52.1-69.1 84.4-58.5s46.9 53.9 32.6 96.8s-52.1 69.1-84.4 58.5z"/></svg>
+                                        </div>
+                                    @endif
+                                    <div>
+                                        <div class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                            <span>{{ $kPetName }}</span>
+                                            <span class="text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300">
+                                                {{ ucfirst($kPet?->type ?? 'Pet') }}
+                                            </span>
+                                        </div>
+                                        <div class="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                                            {{ $kPet?->breed ?? 'Mixed Breed' }} &bull; {{ $kPet?->age ?? 'Age N/A' }}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+
+                            <td class="px-3.5 py-3.5 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                                <div class="font-extrabold text-slate-900 dark:text-white leading-tight">
+                                    {{ $application->applicant_name }}
+                                </div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium leading-normal">
+                                    {{ $application->applicant_phone }}
+                                </div>
+                                <div class="text-[10px] text-slate-400 dark:text-slate-500 font-normal leading-normal">
+                                    {{ $application->applicant_email }}
+                                </div>
+                            </td>
+
+                            <td class="px-3.5 py-3.5 whitespace-nowrap">
+                                @if($application->documents_verified_at)
+                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                        {{ $application->documents_verified_at->format('M d, Y') }}
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                                        {{ $application->documents_verified_at->diffForHumans() }}
+                                    </div>
+                                @else
+                                    <span class="text-xs text-slate-400">-</span>
+                                @endif
+                            </td>
+
+                            <td class="px-3.5 py-3.5 whitespace-nowrap">
+                                @if($isScheduled)
+                                    <div class="flex flex-col gap-1 items-start">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-cyan-50 dark:bg-cyan-950/40 text-[#13787F] dark:text-cyan-300 border-cyan-200 dark:border-cyan-800/60">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4] animate-pulse"></span>
+                                            Scheduled
+                                        </span>
+                                        <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                            {{ $application->kapon_scheduled_date ? $application->kapon_scheduled_date->format('M d, Y · h:i A') : 'Date pending' }}
+                                        </span>
+                                    </div>
+                                @else
+                                    <div class="flex flex-col gap-1 items-start">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold border {{ $daysWaiting >= 14 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60' }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $daysWaiting >= 14 ? 'bg-rose-500' : 'bg-amber-500' }}"></span>
+                                            Awaiting Date
+                                        </span>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-[11px] {{ $daysWaiting >= 14 ? 'text-rose-600 dark:text-rose-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-semibold' }}">
+                                                Waiting {{ $daysWaiting }} {{ Str::plural('day', $daysWaiting) }}
+                                            </span>
+                                            @if($daysWaiting >= 14)
+                                                <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200 border border-rose-200 dark:border-rose-800">
+                                                    Priority
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+                            </td>
+
+                            <td class="px-3.5 py-3.5 whitespace-nowrap text-xs">
+                                @if($isScheduled)
+                                    <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+                                        <svg class="w-3.5 h-3.5 text-[#199CA4]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                        <span>{{ $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)' }}</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 truncate max-w-xs mt-0.5" title="{{ $application->kapon_instructions }}">
+                                        {{ $application->kapon_instructions ?: 'Fast 8-10 hours' }}
+                                    </div>
+                                @else
+                                    <span class="inline-flex items-center gap-1 text-[11px] text-slate-400 italic">
+                                        <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                        Pending clinic slot assignment
+                                    </span>
+                                @endif
+                            </td>
+
+                            <td class="px-3.5 py-3.5 whitespace-nowrap text-right space-x-1.5">
+                                <button type="button"
+                                        @click='openKaponModal(@json($application->id), @json($kPetName), @json($application->applicant_name), @json($application->kapon_scheduled_date ? $application->kapon_scheduled_date->format("Y-m-d\TH:i") : ""), @json($application->kapon_venue ?: "Limketkai Mall (CAWS Kapon Event)"), @json($application->kapon_instructions ?: "Strictly fast pet: no food or water 8-10 hours prior to surgery."))'
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl {{ $isScheduled ? 'bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-200' : 'bg-[#199CA4] hover:bg-[#13787F] text-white shadow-2xs' }} font-extrabold transition text-xs cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    <span>{{ $isScheduled ? 'Reschedule' : 'Schedule Kapon' }}</span>
+                                </button>
+
+                                @if($isScheduled)
+                                    <form action="{{ route('adoption-applications.update-kapon', $application) }}" method="POST" class="inline" onsubmit="return confirm('Mark Kapon procedure completed for this pet? This will mark the pet as neutered.');">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="kapon_action" value="complete">
+                                        <input type="hidden" name="kapon_completed_at" value="{{ now()->format('Y-m-d H:i:s') }}">
+                                        <input type="hidden" name="kapon_attending_vet" value="CAWS Attending Veterinarian">
+                                        <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 font-extrabold transition text-xs cursor-pointer" title="Mark procedure complete">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                            <span>Mark Done</span>
+                                        </button>
+                                    </form>
+                                @endif
+
+                                <a href="{{ route('adoption-applications.show', $application) }}" class="inline-flex items-center px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-[#181A24] text-slate-700 dark:text-slate-200 font-bold transition shadow-2xs text-xs">
+                                    Details
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                                No pets awaiting or scheduled for Kapon matched your filters.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Mobile Kapon Cards --}}
+        <div class="md:hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
+            @forelse($kaponQueue as $application)
+                @php
+                    $kPet = $application->pet;
+                    $kPetName = $kPet?->name ?: ('Pet no. ' . ($kPet?->id ?? $application->pet_id));
+                    $daysWaiting = $application->documents_verified_at ? (int) $application->documents_verified_at->diffInDays(now()) : 0;
+                    $isScheduled = $application->kapon_status === 'scheduled';
+                @endphp
+                <div class="p-4 space-y-3 text-xs">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="font-extrabold text-slate-900 dark:text-white">{{ $kPetName }}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ $application->applicant_name }} &bull; {{ $application->applicant_phone }}</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $isScheduled ? 'bg-cyan-50 dark:bg-cyan-950/40 text-[#13787F] dark:text-cyan-300' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300' }}">
+                            {{ $isScheduled ? 'Scheduled' : ('Waiting ' . $daysWaiting . 'd') }}
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button"
+                                @click='openKaponModal(@json($application->id), @json($kPetName), @json($application->applicant_name), @json($application->kapon_scheduled_date ? $application->kapon_scheduled_date->format("Y-m-d\TH:i") : ""), @json($application->kapon_venue ?: "Limketkai Mall (CAWS Kapon Event)"), @json($application->kapon_instructions ?: "Strictly fast pet: no food or water 8-10 hours prior to surgery."))'
+                                class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl {{ $isScheduled ? 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200' : 'bg-[#199CA4] text-white' }} font-extrabold text-xs cursor-pointer">
+                            <span>{{ $isScheduled ? 'Reschedule' : 'Schedule Kapon' }}</span>
+                        </button>
+                        <a href="{{ route('adoption-applications.show', $application) }}" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 font-bold text-xs">
+                            Details
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No pets awaiting or scheduled for Kapon matched your filters.
+                </div>
+            @endforelse
+        </div>
+    </div>
+
+    @if($kaponQueue->hasPages())
+        <div class="p-4 bg-white dark:bg-[#12141C] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-xs">
+            {{ $kaponQueue->links() }}
         </div>
     @endif
 
@@ -2433,6 +2763,106 @@
                         </button>
                     </div>
 
+                </div>
+            </div>
+        </div>
+
+        {{-- Kapon Scheduling Quick Modal --}}
+        <div x-show="showKaponModal"
+             x-cloak
+             class="fixed inset-0 z-50 overflow-y-auto"
+             role="dialog"
+             aria-modal="true"
+             @keydown.escape.window="closeKaponModal()">
+            <div x-show="showKaponModal"
+                 x-transition.opacity
+                 class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+                 @click="closeKaponModal()"></div>
+
+            <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+                <div x-show="showKaponModal"
+                     x-transition:enter="ease-out duration-200"
+                     x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     class="relative transform overflow-hidden rounded-3xl bg-white dark:bg-[#12141C] border border-slate-200 dark:border-white/[0.08] text-left shadow-2xl transition-all sm:my-8 sm:w-full sm:max-w-lg p-6 space-y-4">
+
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.06]">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] flex items-center justify-center font-bold">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">
+                                    Schedule Kapon Procedure
+                                </h3>
+                                <p class="text-xs text-slate-400">
+                                    For <span class="font-bold text-[#199CA4] dark:text-[#41C1CB]" x-text="kaponPetName"></span> (Adopter: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="kaponApplicantName"></span>)
+                                </p>
+                            </div>
+                        </div>
+                        <button type="button" @click="closeKaponModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+
+                    <form :action="'/adoption-applications/' + kaponAppId + '/kapon'" method="POST" class="space-y-4">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="kapon_action" value="schedule">
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Surgery Date &amp; Time <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="datetime-local"
+                                   name="kapon_scheduled_date"
+                                   x-model="kaponScheduledDate"
+                                   required
+                                   class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
+                            <p class="text-[11px] text-slate-400 mt-1">Select the confirmed date and time slot for the spay/neuter surgery.</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Kapon Event Venue / Location <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                                <button type="button" @click="kaponVenue = 'Limketkai Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Limketkai Mall</button>
+                                <button type="button" @click="kaponVenue = 'Centrio Ayala Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Centrio Mall</button>
+                                <button type="button" @click="kaponVenue = 'SM CDO Downtown (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">SM CDO Downtown</button>
+                            </div>
+                            <input type="text"
+                                   name="kapon_venue"
+                                   x-model="kaponVenue"
+                                   placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Outreach Event"
+                                   required
+                                   class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Pre-Surgery &amp; Fasting Instructions
+                            </label>
+                            <textarea name="kapon_instructions"
+                                      x-model="kaponInstructions"
+                                      rows="3"
+                                      class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]"></textarea>
+                            <p class="text-[11px] text-slate-400 mt-1">This will be pushed directly to the adopter's mobile notification and companion card.</p>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 dark:border-white/[0.08] flex items-center justify-end gap-2.5">
+                            <button type="button"
+                                    @click="closeKaponModal()"
+                                    class="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/[0.08] text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] transition cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="submit"
+                                    class="px-4 py-2 rounded-xl bg-[#199CA4] hover:bg-[#147a80] text-white text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                <span>Confirm &amp; Notify Adopter</span>
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>
