@@ -309,7 +309,8 @@
             medicalLogUrl(category) {
                 const base = '{{ route('medical-logs.create') }}';
                 const returnTo = encodeURIComponent('{{ route('pets.index', ['status' => 'in_shelter'], false) }}');
-                return base + '?pet_id=' + encodeURIComponent(this.petId || '') + '&category=' + encodeURIComponent(category) + '&redirect_to=' + returnTo;
+                const targetCategory = (!this.hasVaccine && !this.hasDeworming) ? 'both' : category;
+                return base + '?pet_id=' + encodeURIComponent(this.petId || '') + '&category=' + encodeURIComponent(targetCategory) + '&redirect_to=' + returnTo;
             },
 
             getTagDescription(name) {

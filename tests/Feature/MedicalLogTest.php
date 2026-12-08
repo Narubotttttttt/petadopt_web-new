@@ -644,5 +644,47 @@ class MedicalLogTest extends TestCase
         $editResponse->assertSee($this->staff->name . ' (Authorized Staff)', false);
         $editResponse->assertDontSee('<select', false);
     }
+
+    public function test_staff_can_log_vaccination_and_deworming_together_in_one_submission(): void
+    {
+        $pet = Pet::create(['name' => 'Toby', 'type' => 'cat', 'status' => 'in_shelter']);
+        $today = now()->toDateString();
+        $vaxDue = now()->addMonths(6)->toDateString();
+        $dewormDue = now()->addMonth()->toDateString();
+
+        $createPage = $this->actingAs($this->staff)->get(route('medical-logs.create', [
+            'pet_id' => $pet->id,
+            'category' => 'both',
+            'redirect_to' => '/pets?status=in_shelter',
+        ]));
+        $createPage->assertOk();
+        $createPage->assertSee('Select Both');
+        $createPage->assertSee('Save Vaccination & Deworming', false);
+
+        $response = $this->actingAs($this->staff)->post(route('medical-logs.store'), [
+            'pet_id' => $pet->id,
+            'date' => $today,
+            'categories' => ['vaccination', 'deworming'],
+            'vaccine_name' => '4-in-1 (FVRCP)',
+            'vaccine_next_due_date' => $vaxDue,
+            'deworming_name' => 'Broadline (Feline Spot-on)',
+            'deworming_next_due_date' => $dewormDue,
+            'redirect_to' => '/pets?status=in_shelter',
+        ]);
+
+        $response->assertRedirect('/pets?status=in_shelter');
+        $response->assertSessionHas('success', "Vaccination and deworming logs saved for {$pet->name}.");
+
+        $vaxLog = MedicalLog::where('pet_id', $pet->id)->where('category', 'vaccination')->first();
+        $dewormLog = MedicalLog::where('pet_id', $pet->id)->where('category', 'deworming')->first();
+
+        $this->assertNotNull($vaxLog);
+        $this->assertSame('4-in-1 (FVRCP)', $vaxLog->vaccine_name);
+        $this->assertSame($vaxDue, $vaxLog->next_due_date->format('Y-m-d'));
+
+        $this->assertNotNull($dewormLog);
+        $this->assertSame('Broadline (Feline Spot-on)', $dewormLog->vaccine_name);
+        $this->assertSame($dewormDue, $dewormLog->next_due_date->format('Y-m-d'));
+    }
 }
 

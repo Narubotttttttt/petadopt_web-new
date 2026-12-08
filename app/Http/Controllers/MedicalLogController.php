@@ -121,23 +121,39 @@ class MedicalLogController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'pet_id' => 'required|exists:pets,id',
-            'date' => 'required|date',
-            'category' => ['required', Rule::in(['vaccination', 'deworming'])],
-            'vaccine_name' => 'nullable|string|max:120',
-            'deworming_name' => 'nullable|string|max:120',
-            'administered_by' => 'nullable|string|max:255',
-            'next_due_date' => 'nullable|date',
+        $request->validate([
+            'pet_id'                  => 'required|exists:pets,id',
+            'date'                    => 'required|date',
+            'category'                => ['nullable', Rule::in(['vaccination', 'deworming'])],
+            'categories'              => 'nullable|array|min:1',
+            'categories.*'            => ['required', Rule::in(['vaccination', 'deworming'])],
+            'vaccine_name'            => 'nullable|string|max:120',
+            'deworming_name'          => 'nullable|string|max:120',
+            'administered_by'         => 'nullable|string|max:255',
+            'next_due_date'           => 'nullable|date',
+            'vaccine_next_due_date'   => 'nullable|date',
+            'deworming_next_due_date' => 'nullable|date',
         ]);
 
-        $vaccineName = trim($request->input('vaccine_name', '')) ?: trim($request->input('deworming_name', ''));
-        $data['vaccine_name'] = !empty($vaccineName) ? $vaccineName : null;
-        unset($data['deworming_name']);
+        $categories = collect($request->input('categories', []))
+            ->filter(fn($c) => in_array($c, ['vaccination', 'deworming'], true))
+            ->unique()
+            ->values();
 
-        $data['next_due_date'] = $this->calculateNextDueDate($data['category'], $data['date'], $data['next_due_date'] ?? null);
+        if ($categories->isEmpty() && $request->filled('category')) {
+            $categories = collect([$request->input('category')]);
+        }
 
-        $lockKey = 'med_log_store_lock_' . ($request->session()->getId() ?: (Auth::id() ?? $request->ip())) . '_' . ($data['pet_id'] ?? '');
+        if ($categories->isEmpty()) {
+            return back()->withInput()->withErrors([
+                'categories' => 'Please select at least one clinical record type (Vaccination or Deworming).',
+            ]);
+        }
+
+        $petId = (int) $request->input('pet_id');
+        $baseDate = (string) $request->input('date');
+
+        $lockKey = 'med_log_store_lock_' . ($request->session()->getId() ?: (Auth::id() ?? $request->ip())) . '_' . $petId;
         $lock = \Illuminate\Support\Facades\Cache::lock($lockKey, 3);
 
         if (! $lock->get()) {
@@ -145,51 +161,49 @@ class MedicalLogController extends Controller
         }
 
         try {
-            $administeredBy = trim($request->input('administered_by', '')) ?: Auth::user()->name;
+            $administeredBy = trim((string) $request->input('administered_by', '')) ?: Auth::user()->name;
             $clinicianUser = User::where('name', $administeredBy)->first();
             $creatorId = $clinicianUser?->id ?: Auth::id();
-
-            // If an entry already exists for this pet, category, and date, update it in-place to avoid duplicates
             $targetLogId = $request->input('log_id') ?: $request->input('medical_log_id');
-            $existingLog = null;
-            if ($targetLogId) {
-                $existingLog = MedicalLog::where('id', $targetLogId)->first();
-            }
-            if (! $existingLog) {
-                $existingLog = MedicalLog::where('pet_id', $data['pet_id'])
-                    ->where('category', $data['category'])
-                    ->where('date', $data['date'])
-                    ->first();
+
+            $savedVerbs = [];
+            $lastPet = null;
+
+            foreach ($categories as $cat) {
+                $rawName = $cat === 'vaccination'
+                    ? trim((string) $request->input('vaccine_name', ''))
+                    : (trim((string) $request->input('deworming_name', '')) ?: ($categories->count() === 1 ? trim((string) $request->input('vaccine_name', '')) : ''));
+
+                $rawNextDue = $cat === 'vaccination'
+                    ? ($request->input('vaccine_next_due_date') ?? $request->input('next_due_date'))
+                    : ($request->input('deworming_next_due_date') ?? $request->input('next_due_date'));
+
+                $entryData = [
+                    'pet_id'        => $petId,
+                    'date'          => $baseDate,
+                    'category'      => $cat,
+                    'vaccine_name'  => $rawName !== '' ? $rawName : null,
+                    'next_due_date' => $this->calculateNextDueDate($cat, $baseDate, $rawNextDue ?: null),
+                ];
+
+                $result = $this->upsertMedicalLogEntry(
+                    $entryData,
+                    $administeredBy,
+                    $creatorId,
+                    $categories->count() === 1 && $targetLogId ? (int) $targetLogId : null
+                );
+
+                $savedVerbs[] = $result['verb'];
+                $lastPet = $result['log']->pet;
             }
 
-            if ($existingLog) {
-                $existingLog->update([
-                    ...$data,
-                    'administered_by' => $administeredBy,
-                ]);
-                $log = $existingLog;
-                $actionVerb = 'updated';
+            $petName = $lastPet?->name ?: ('Pet no. ' . $petId);
+            if ($categories->count() > 1) {
+                session()->flash('success', "Vaccination and deworming logs saved for {$petName}.");
             } else {
-                $log = MedicalLog::create([
-                    ...$data,
-                    'administered_by' => $administeredBy,
-                    'created_by' => $creatorId,
-                ]);
-                $actionVerb = 'added';
+                $actionVerb = $savedVerbs[0] ?? 'added';
+                session()->flash('success', "Medical log entry {$actionVerb} for {$petName}.");
             }
-
-            // Fulfill and clear any other open booster schedules for this pet & category that are completed
-            MedicalLog::where('pet_id', $data['pet_id'])
-                ->where('category', $data['category'])
-                ->where('id', '!=', $log->id)
-                ->whereNotNull('next_due_date')
-                ->whereDate('next_due_date', '<=', $data['date'])
-                ->update(['next_due_date' => null]);
-
-            $this->notifyAdoptersOfMedicalLog($log, $data['category']);
-
-            $petName = $log->pet->name ?? ('Pet no. ' . $log->pet_id);
-            session()->flash('success', "Medical log entry {$actionVerb} for {$petName}.");
 
             $redirectTo = $request->input('redirect_to');
             if (is_string($redirectTo) && str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
@@ -200,6 +214,48 @@ class MedicalLogController extends Controller
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Create or update a clinical log entry for a pet/category/date, clear superseded reminders, and notify adopter.
+     */
+    private function upsertMedicalLogEntry(array $data, string $administeredBy, int $creatorId, ?int $targetLogId = null): array
+    {
+        $existingLog = $targetLogId ? MedicalLog::where('id', $targetLogId)->first() : null;
+        if (! $existingLog) {
+            $existingLog = MedicalLog::where('pet_id', $data['pet_id'])
+                ->where('category', $data['category'])
+                ->where('date', $data['date'])
+                ->first();
+        }
+
+        if ($existingLog) {
+            $existingLog->update([
+                ...$data,
+                'administered_by' => $administeredBy,
+            ]);
+            $log = $existingLog;
+            $verb = 'updated';
+        } else {
+            $log = MedicalLog::create([
+                ...$data,
+                'administered_by' => $administeredBy,
+                'created_by'      => $creatorId,
+            ]);
+            $verb = 'added';
+        }
+
+        // Fulfill and clear any other open booster schedules for this pet & category that are completed
+        MedicalLog::where('pet_id', $data['pet_id'])
+            ->where('category', $data['category'])
+            ->where('id', '!=', $log->id)
+            ->whereNotNull('next_due_date')
+            ->whereDate('next_due_date', '<=', $data['date'])
+            ->update(['next_due_date' => null]);
+
+        $this->notifyAdoptersOfMedicalLog($log, $data['category']);
+
+        return ['log' => $log, 'verb' => $verb];
     }
 
     public function edit(MedicalLog $medicalLog): View

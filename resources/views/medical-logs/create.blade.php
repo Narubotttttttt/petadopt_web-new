@@ -90,11 +90,14 @@
                 isOpen: false,
                 submitting: false,
 
-                category: '{{ old('category', request('category', 'vaccination')) }}',
+                includeVaccination: {{ in_array(request('category', 'vaccination'), ['vaccination', 'both'], true) ? 'true' : 'false' }},
+                includeDeworming: {{ in_array(request('category'), ['deworming', 'both'], true) ? 'true' : 'false' }},
                 vaccineName: '{{ old('vaccine_name', request('vaccine_name', '')) }}',
+                dewormingName: '{{ old('deworming_name', '') }}',
                 date: '{{ old('date', now()->format('Y-m-d')) }}',
                 administeredBy: '{{ old('administered_by', Auth::user()->name) }}',
-                nextDueDate: '{{ old('next_due_date', '') }}',
+                vaccineNextDueDate: '{{ old('vaccine_next_due_date', old('next_due_date', '')) }}',
+                dewormingNextDueDate: '{{ old('deworming_next_due_date', '') }}',
                 dogVaccines: [
                     '5-in-1 (DHPP)',
                     '6-in-1 (DHLPP)',
@@ -123,20 +126,56 @@
                     if (petType === 'dog') return this.dogVaccines;
                     return Array.from(new Set([...this.dogVaccines, ...this.catVaccines]));
                 },
+                get category() {
+                    return this.includeVaccination ? 'vaccination' : 'deworming';
+                },
+                get nextDueDate() {
+                    return this.includeVaccination ? this.vaccineNextDueDate : this.dewormingNextDueDate;
+                },
+                get defaultVaccineForPet() {
+                    return (this.selectedPet?.type || '').toLowerCase() === 'cat' ? '4-in-1 (FVRCP)' : '5-in-1 (DHPP)';
+                },
+                get defaultDewormerForPet() {
+                    return (this.selectedPet?.type || '').toLowerCase() === 'cat' ? 'Broadline (Feline Spot-on)' : 'Pyrantel Embonate';
+                },
 
                 init() {
                     if (this.selectedPetId) {
                         this.selectById(this.selectedPetId);
                     }
-                    this.updateForCategory(this.category);
-                    this.$watch('category', (val) => this.updateForCategory(val));
+                    if (!this.vaccineNextDueDate) {
+                        this.vaccineNextDueDate = this.calcDueDate(6);
+                    }
+                    if (!this.dewormingNextDueDate) {
+                        this.dewormingNextDueDate = this.calcDueDate(3);
+                    }
                     this.$watch('date', () => {
-                        if (this.category === 'vaccination') {
-                            this.nextDueDate = this.calcDueDate(6);
-                        } else if (this.category === 'deworming') {
-                            this.nextDueDate = this.calcDueDate(3);
-                        }
+                        this.vaccineNextDueDate = this.calcDueDate(6);
+                        this.dewormingNextDueDate = this.calcDueDate(3);
                     });
+                },
+
+                toggleVaccination() {
+                    if (this.includeVaccination && !this.includeDeworming) return;
+                    this.includeVaccination = !this.includeVaccination;
+                    if (this.includeVaccination && !this.vaccineNextDueDate) {
+                        this.vaccineNextDueDate = this.calcDueDate(6);
+                    }
+                },
+
+                toggleDeworming() {
+                    if (this.includeDeworming && !this.includeVaccination) return;
+                    this.includeDeworming = !this.includeDeworming;
+                    if (this.includeDeworming && !this.dewormingNextDueDate) {
+                        this.dewormingNextDueDate = this.calcDueDate(3);
+                    }
+                },
+
+                enableBothTypes() {
+                    this.includeVaccination = true;
+                    this.includeDeworming = true;
+                    if (!this.vaccineNextDueDate) this.vaccineNextDueDate = this.calcDueDate(6);
+                    if (!this.dewormingNextDueDate) this.dewormingNextDueDate = this.calcDueDate(3);
                 },
 
                 selectById(id) {
@@ -202,19 +241,15 @@
                     return `${year}-${month}-${day}`;
                 },
 
-                updateForCategory(cat) {
-                    if (cat === 'vaccination') {
-                        this.nextDueDate = this.calcDueDate(6);
-                    } else if (cat === 'deworming') {
-                        this.nextDueDate = this.calcDueDate(3);
-                    }
+                formatDateLabel(dateStr) {
+                    if (!dateStr) return 'None set';
+                    const d = new Date(dateStr + 'T00:00:00');
+                    if (isNaN(d.getTime())) return dateStr;
+                    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
                 },
 
                 get formattedDueDate() {
-                    if (!this.nextDueDate) return 'None set';
-                    const d = new Date(this.nextDueDate + 'T00:00:00');
-                    if (isNaN(d.getTime())) return this.nextDueDate;
-                    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    return this.formatDateLabel(this.nextDueDate);
                 }
             }"
             class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
@@ -227,7 +262,8 @@
                     @csrf
 
                     <input type="hidden" name="pet_id" :value="selectedPetId" required>
-                    <input type="hidden" name="category" :value="category">
+                    <input type="hidden" name="categories[]" value="vaccination" :disabled="!includeVaccination">
+                    <input type="hidden" name="categories[]" value="deworming" :disabled="!includeDeworming">
                     @if(old('redirect_to', request('redirect_to')))
                         <input type="hidden" name="redirect_to" value="{{ old('redirect_to', request('redirect_to')) }}">
                     @endif
@@ -330,93 +366,176 @@
                         </template>
                     </div>
 
-                    {{-- 2. Clinical Category Selector (Strictly Vaccination & Deworming) --}}
+                    {{-- 2. Clinical Category Selector (Single or Both Vaccination & Deworming Together) --}}
                     <div class="space-y-2">
-                        <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                            Clinical Record Type
-                        </label>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                Clinical Record Type <span class="font-medium normal-case text-slate-400">(Select one or both)</span>
+                            </label>
+                            <button
+                                type="button"
+                                @click="enableBothTypes()"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer border"
+                                :class="(includeVaccination && includeDeworming)
+                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                    : 'bg-slate-100 dark:bg-white/[0.05] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:border-[#199CA4]'"
+                            >
+                                <span x-text="(includeVaccination && includeDeworming) ? 'Both Selected' : 'Select Both'"></span>
+                            </button>
+                        </div>
                         <div class="grid grid-cols-2 gap-3">
                             {{-- Vaccination Card --}}
-                            <button 
-                                type="button" 
-                                @click="category = 'vaccination'; if (!vaccineName) vaccineName = (selectedPet?.type || '').toLowerCase() === 'cat' ? '4-in-1 (FVRCP)' : '5-in-1 (DHPP)'; nextDueDate = calcDueDate(6);"
-                                :class="category === 'vaccination' ? 'border-[#199CA4] bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] ring-2 ring-[#199CA4]/20' : 'border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#171923] text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#1D1F2C]'"
-                                class="p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3"
+                            <button
+                                type="button"
+                                @click="toggleVaccination()"
+                                :class="includeVaccination ? 'border-[#199CA4] bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] ring-2 ring-[#199CA4]/20' : 'border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#171923] text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#1D1F2C]'"
+                                class="p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3"
                             >
-                                <div class="w-10 h-10 rounded-xl bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-10 h-10 rounded-xl bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] flex items-center justify-center shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="block text-sm font-extrabold">Vaccination</span>
+                                        <span class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">Immunization & Booster</span>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="block text-sm font-extrabold">Vaccination</span>
-                                    <span class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Immunization & Booster</span>
-                                </div>
+                                <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                                      :class="includeVaccination ? 'bg-[#199CA4] text-white' : 'border border-slate-300 dark:border-slate-600'">
+                                    <svg x-show="includeVaccination" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                </span>
                             </button>
 
                             {{-- Deworming Card --}}
-                            <button 
-                                type="button" 
-                                @click="category = 'deworming'; nextDueDate = calcDueDate(3);"
-                                :class="category === 'deworming' ? 'border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#818CF8] ring-2 ring-[#4F46E5]/20' : 'border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#171923] text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#1D1F2C]'"
-                                class="p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3"
+                            <button
+                                type="button"
+                                @click="toggleDeworming()"
+                                :class="includeDeworming ? 'border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#818CF8] ring-2 ring-[#4F46E5]/20' : 'border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-[#171923] text-slate-700 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-[#1D1F2C]'"
+                                class="p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3"
                             >
-                                <div class="w-10 h-10 rounded-xl bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 text-[#4F46E5] dark:text-[#818CF8] flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-10 h-10 rounded-xl bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 text-[#4F46E5] dark:text-[#818CF8] flex items-center justify-center shrink-0">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="block text-sm font-extrabold">Deworming</span>
+                                        <span class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5 truncate">Routine Parasite Dose</span>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="block text-sm font-extrabold">Deworming</span>
-                                    <span class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">Routine Parasite Dose</span>
-                                </div>
+                                <span class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                                      :class="includeDeworming ? 'bg-[#4F46E5] text-white' : 'border border-slate-300 dark:border-slate-600'">
+                                    <svg x-show="includeDeworming" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                </span>
                             </button>
                         </div>
                     </div>
 
-                    {{-- 3. Vaccine or Medicine Detail Field with Quick-Select Chips --}}
-                    <div class="space-y-2 p-4 rounded-2xl bg-slate-50/70 dark:bg-[#171923] border border-slate-200/80 dark:border-white/[0.06]">
+                    {{-- 3A. Vaccination Details & Booster Reminder (shown whenever Vaccination is toggled ON) --}}
+                    <div x-show="includeVaccination" x-transition class="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-[#171923] border border-[#199CA4]/30 dark:border-[#199CA4]/25">
                         <div class="flex items-center justify-between">
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                                <span x-text="category === 'vaccination' ? 'Vaccine Type / Antigen' : 'Deworming Medicine / Brand'"></span>
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-[#199CA4] dark:text-[#41C1CB]">
+                                Vaccine Type / Antigen
                             </label>
                             <span class="text-[11px] text-slate-400">Select preset or type custom</span>
                         </div>
 
-                        {{-- Quick Select Chips (Synced with Readiness Clearance Modal) --}}
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            <template x-if="category === 'vaccination'">
-                                <div class="flex flex-wrap gap-1.5">
-                                    <template x-for="vp in vaccinePresets" :key="vp">
-                                        <button 
-                                            type="button" 
-                                            @click="vaccineName = vp"
-                                            :class="vaccineName === vp ? 'bg-[#199CA4] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 border border-slate-200 dark:border-white/[0.08]'"
-                                            class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
-                                            x-text="vp"
-                                        ></button>
-                                    </template>
-                                </div>
-                            </template>
-
-                            <template x-if="category === 'deworming'">
-                                <div class="flex flex-wrap gap-1.5">
-                                    <template x-for="dp in dewormingPresets" :key="dp">
-                                        <button 
-                                            type="button" 
-                                            @click="vaccineName = dp"
-                                            :class="vaccineName === dp ? 'bg-[#4F46E5] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 border border-slate-200 dark:border-white/[0.08]'"
-                                            class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
-                                            x-text="dp"
-                                        ></button>
-                                    </template>
-                                </div>
+                        <div class="flex flex-wrap gap-1.5 pt-0.5">
+                            <template x-for="vp in vaccinePresets" :key="vp">
+                                <button
+                                    type="button"
+                                    @click="vaccineName = vp"
+                                    :class="vaccineName === vp ? 'bg-[#199CA4] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 border border-slate-200 dark:border-white/[0.08]'"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
+                                    x-text="vp"
+                                ></button>
                             </template>
                         </div>
 
-                        <input 
-                            type="text" 
-                            name="vaccine_name" 
+                        <input
+                            type="text"
+                            name="vaccine_name"
                             x-model="vaccineName"
-                            :placeholder="category === 'vaccination' ? 'e.g. 5-in-1 (DHPP), 6-in-1 (DHLPP), Anti-Rabies...' : 'e.g. Pyrantel Embonate, Canex Puppy/Dog, Broadline...'"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs mt-2"
+                            :disabled="!includeVaccination"
+                            :placeholder="'e.g. ' + defaultVaccineForPet + ', Anti-Rabies...'"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs"
                         >
+
+                        <div class="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <span class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Next Vaccine Booster (Optional)</span>
+                                    <span class="block text-[11px] text-slate-400" x-text="formatDateLabel(vaccineNextDueDate)"></span>
+                                </div>
+                                <div class="flex items-center gap-1 flex-wrap">
+                                    <button type="button" @click="vaccineNextDueDate = calcDueDate(1)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition cursor-pointer">+1 Mo</button>
+                                    <button type="button" @click="vaccineNextDueDate = calcDueDate(3)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition cursor-pointer">+3 Mos</button>
+                                    <button type="button" @click="vaccineNextDueDate = calcDueDate(6)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition cursor-pointer">+6 Mos</button>
+                                    <button type="button" @click="vaccineNextDueDate = calcDueDate(12)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition cursor-pointer">+1 Year</button>
+                                    <button type="button" @click="vaccineNextDueDate = ''" class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer">Clear</button>
+                                </div>
+                            </div>
+                            <input
+                                type="date"
+                                name="vaccine_next_due_date"
+                                x-model="vaccineNextDueDate"
+                                :disabled="!includeVaccination"
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs"
+                            >
+                        </div>
+                    </div>
+
+                    {{-- 3B. Deworming Details & Next Dose Reminder (shown whenever Deworming is toggled ON) --}}
+                    <div x-show="includeDeworming" x-transition class="space-y-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-[#171923] border border-[#4F46E5]/30 dark:border-[#6366F1]/25">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#818CF8]">
+                                Deworming Medicine / Brand
+                            </label>
+                            <span class="text-[11px] text-slate-400">Select preset or type custom</span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5 pt-0.5">
+                            <template x-for="dp in dewormingPresets" :key="dp">
+                                <button
+                                    type="button"
+                                    @click="dewormingName = dp"
+                                    :class="dewormingName === dp ? 'bg-[#4F46E5] text-white' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 border border-slate-200 dark:border-white/[0.08]'"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer"
+                                    x-text="dp"
+                                ></button>
+                            </template>
+                        </div>
+
+                        <input
+                            type="text"
+                            name="deworming_name"
+                            x-model="dewormingName"
+                            :disabled="!includeDeworming"
+                            :placeholder="'e.g. ' + defaultDewormerForPet + ', Drontal Plus...'"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5] shadow-2xs"
+                        >
+
+                        <div class="pt-2 border-t border-slate-200/70 dark:border-white/[0.06] space-y-2">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <div>
+                                    <span class="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Next Deworming Dose (Optional)</span>
+                                    <span class="block text-[11px] text-slate-400" x-text="formatDateLabel(dewormingNextDueDate)"></span>
+                                </div>
+                                <div class="flex items-center gap-1 flex-wrap">
+                                    <button type="button" @click="dewormingNextDueDate = calcDueDate(1)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 transition cursor-pointer">+1 Mo</button>
+                                    <button type="button" @click="dewormingNextDueDate = calcDueDate(2)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 transition cursor-pointer">+2 Mos</button>
+                                    <button type="button" @click="dewormingNextDueDate = calcDueDate(3)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 transition cursor-pointer">+3 Mos</button>
+                                    <button type="button" @click="dewormingNextDueDate = calcDueDate(6)" class="px-2 py-1 rounded-lg text-[10px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#4F46E5]/10 transition cursor-pointer">+6 Mos</button>
+                                    <button type="button" @click="dewormingNextDueDate = ''" class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer">Clear</button>
+                                </div>
+                            </div>
+                            <input
+                                type="date"
+                                name="deworming_next_due_date"
+                                x-model="dewormingNextDueDate"
+                                :disabled="!includeDeworming"
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]/20 focus:border-[#4F46E5] shadow-2xs"
+                            >
+                        </div>
                     </div>
 
                     {{-- 4. Date & Attending Staff (2 cols) --}}
@@ -449,84 +568,26 @@
                         </div>
                     </div>
 
-                    {{-- 5. Adopter Reminder / Next Due Date --}}
-                    <div class="p-4 rounded-2xl bg-slate-50/70 dark:bg-[#171923] border border-slate-200/80 dark:border-white/[0.06] space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <span class="block text-xs font-extrabold text-slate-800 dark:text-white uppercase tracking-wider">
-                                    Adopter Reminder Date (Optional)
-                                </span>
-                                <span class="block text-[11px] text-slate-400 dark:text-slate-500 mt-0.5" x-text="formattedDueDate"></span>
-                            </div>
-                            
-                            {{-- Quick Preset Buttons --}}
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                                <button 
-                                    type="button" 
-                                    @click="nextDueDate = calcDueDate(1)"
-                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition shadow-2xs cursor-pointer"
-                                >
-                                    +1 Mo
-                                </button>
-                                <button 
-                                    type="button" 
-                                    @click="nextDueDate = calcDueDate(3)"
-                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition shadow-2xs cursor-pointer"
-                                >
-                                    +3 Mos
-                                </button>
-                                <button 
-                                    type="button" 
-                                    @click="nextDueDate = calcDueDate(6)"
-                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition shadow-2xs cursor-pointer"
-                                >
-                                    +6 Mos
-                                </button>
-                                <button 
-                                    type="button" 
-                                    @click="nextDueDate = calcDueDate(12)"
-                                    class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-[#199CA4]/10 transition shadow-2xs cursor-pointer"
-                                >
-                                    +1 Year
-                                </button>
-                                <button 
-                                    type="button" 
-                                    @click="nextDueDate = ''"
-                                    class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
-                                >
-                                    Clear
-                                </button>
-                            </div>
-                        </div>
-
-                        <input 
-                            type="date" 
-                            name="next_due_date" 
-                            x-model="nextDueDate"
-                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs"
-                        >
-
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            The shelter does not monitor or track this date. If set, an automatic push notification will be sent to the adopter 1 month prior to this date.
-                        </p>
-                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Setting a next due date enables automated adopter push reminders (30 days, 7 days, 3 days, and day-of) once adopted.
+                    </p>
 
                     {{-- Form Actions --}}
                     <div class="pt-2 flex items-center justify-end gap-3">
                         <a 
-                            href="{{ $pet ? route('pets.show', $pet) : route('medical-logs.index') }}" 
+                            href="{{ request('redirect_to') ?: ($pet ? route('pets.show', $pet) : route('medical-logs.index')) }}" 
                             class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] hover:bg-slate-50 dark:hover:bg-[#171923] text-slate-700 dark:text-slate-300 text-xs font-bold transition shadow-2xs cursor-pointer"
                         >
                             Cancel
                         </a>
                         <button 
                             type="submit" 
-                            :disabled="!selectedPetId || submitting"
-                            :class="(!selectedPetId || submitting) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#13787F] cursor-pointer shadow-xs'"
+                            :disabled="!selectedPetId || submitting || (!includeVaccination && !includeDeworming)"
+                            :class="(!selectedPetId || submitting || (!includeVaccination && !includeDeworming)) ? 'opacity-50 cursor-not-allowed' : 'hover:bg-[#13787F] cursor-pointer shadow-xs'"
                             class="px-6 py-2.5 rounded-xl bg-[#199CA4] text-white text-xs font-bold transition-all duration-200 flex items-center gap-2"
                         >
                             <svg x-show="submitting" class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                            <span x-text="submitting ? 'Saving Entry...' : 'Save Medical Entry'"></span>
+                            <span x-text="submitting ? 'Saving...' : ((includeVaccination && includeDeworming) ? 'Save Vaccination & Deworming' : 'Save Medical Entry')"></span>
                         </button>
                     </div>
                 </form>
