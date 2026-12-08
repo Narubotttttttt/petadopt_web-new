@@ -2116,5 +2116,53 @@ class AdoptionApplicationTest extends TestCase
         $response = $this->actingAs($adopter, 'sanctum')->getJson('/api/vaccine-reminders');
         $response->assertStatus(200)->assertJson(['success' => true]);
     }
+
+    public function test_proposed_pet_name_does_not_overwrite_pet_until_handover_or_leak_to_competing_applicants(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+        $pet = Pet::create([
+            'name'   => null,
+            'type'   => 'dog',
+            'breed'  => 'Aspin',
+            'status' => 'available',
+        ]);
+
+        $joannaApp = AdoptionApplication::create([
+            'pet_id'          => $pet->id,
+            'applicant_name'  => 'Joanna',
+            'applicant_email' => 'joanna@example.com',
+            'applicant_phone' => '09170001111',
+            'status'          => 'pending',
+            'message'         => "Proposed Pet Name: Lunatic\nAddress: CDO",
+        ]);
+
+        $ricaApp = AdoptionApplication::create([
+            'pet_id'          => $pet->id,
+            'applicant_name'  => 'Rica',
+            'applicant_email' => 'rica@example.com',
+            'applicant_phone' => '09170002222',
+            'status'          => 'under_review',
+            'message'         => "Proposed Pet Name: Roach\nAddress: CDO",
+        ]);
+
+        // Pre-approving/scheduling Joanna must NOT overwrite pets.name yet
+        $this->actingAs($staff)->patch(route('adoption-applications.update', $joannaApp), [
+            'status'         => 'approved',
+            'scheduled_at'   => now()->addDays(2)->format('Y-m-d H:i'),
+            'event_location' => 'CAWS Shelter',
+            'event_notes'    => 'Bring original ID.',
+        ])->assertRedirect();
+
+        $this->assertNull($pet->fresh()->name);
+        $this->assertSame('Lunatic', $joannaApp->fresh()->resolved_pet_name);
+        $this->assertSame('Roach', $ricaApp->fresh()->resolved_pet_name);
+
+        // Under Review list for Rica must show Roach, never Lunatic
+        $underReviewPage = $this->actingAs($staff)->get(route('adoption-applications.index', ['status' => 'under_review']));
+        $underReviewPage->assertStatus(200);
+        $underReviewPage->assertSeeText('Rica');
+        $underReviewPage->assertSeeText('Roach');
+        $underReviewPage->assertDontSeeText('Lunatic');
+    }
 }
 

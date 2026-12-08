@@ -166,7 +166,7 @@
                                 @endif
                                 <div class="min-w-0">
                                     <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{{ $application->applicant_name }}</div>
-                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">Pet no. {{ $application->pet_id }} ({{ $application->pet->name ?? ($application->pet->breed ?? 'Pet') }})</div>
+                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">Pet no. {{ $application->pet_id }} ({{ $application->resolved_pet_name }})</div>
                                 </div>
                             </div>
 

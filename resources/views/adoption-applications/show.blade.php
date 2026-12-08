@@ -59,9 +59,9 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <h2 class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white">
-                                {{ $application->pet && !empty($application->pet->name) ? $application->pet->name : ('Pet no. ' . $application->pet_id) }}
+                                {{ $application->resolved_pet_name }}
                             </h2>
-                            @if($application->pet && !empty($application->pet->name))
+                            @if($application->resolved_pet_name !== ('Pet no. ' . $application->pet_id))
                                 <span class="text-xs font-semibold text-slate-400 dark:text-slate-500">(Pet no. {{ $application->pet_id }})</span>
                             @endif
                         </div>
@@ -289,13 +289,13 @@
                                     @if($isCurrent)
                                         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#199CA4]/10 dark:bg-[#199CA4]/20 border border-[#199CA4] text-xs font-bold text-slate-800 dark:text-slate-100 shadow-2xs whitespace-nowrap" title="Currently viewing this pet's application">
                                             <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4]"></span>
-                                            <span class="font-extrabold text-[#199CA4] dark:text-[#41C1CB]">{{ $compApp->pet?->name ?? ('Pet #' . $compApp->pet_id) }}</span>
+                                            <span class="font-extrabold text-[#199CA4] dark:text-[#41C1CB]">{{ $compApp->resolved_pet_name }}</span>
                                             <span class="text-[10px] text-slate-400 font-medium">({{ ucfirst($compApp->pet?->type ?? 'Pet') }})</span>
                                             <span class="text-[9px] px-1.5 py-0.2 rounded-full {{ $badgeColor }} font-bold">{{ $statusLabel }}</span>
                                         </span>
                                     @else
-                                        <a href="{{ route('adoption-applications.show', $compApp->id) }}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white dark:bg-[#12141C] border border-slate-200 dark:border-white/[0.08] hover:border-[#199CA4] dark:hover:border-[#199CA4] text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors shadow-2xs whitespace-nowrap" title="Switch to {{ $compApp->pet?->name ?? 'companion pet' }}">
-                                            <span>{{ $compApp->pet?->name ?? ('Pet #' . $compApp->pet_id) }}</span>
+                                        <a href="{{ route('adoption-applications.show', $compApp->id) }}" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white dark:bg-[#12141C] border border-slate-200 dark:border-white/[0.08] hover:border-[#199CA4] dark:hover:border-[#199CA4] text-xs font-bold text-slate-800 dark:text-slate-200 transition-colors shadow-2xs whitespace-nowrap" title="Switch to {{ $compApp->resolved_pet_name }}">
+                                            <span>{{ $compApp->resolved_pet_name }}</span>
                                             <span class="text-[10px] text-slate-400 font-medium">({{ ucfirst($compApp->pet?->type ?? 'Pet') }})</span>
                                             <span class="text-[9px] px-1.5 py-0.2 rounded-full {{ $badgeColor }} font-bold">{{ $statusLabel }}</span>
                                         </a>
@@ -1188,7 +1188,7 @@
                             </div>
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-500 dark:text-slate-400 font-medium">Pet Released</span>
-                                <span class="font-extrabold text-[#199CA4] dark:text-[#41C1CB]">{{ $application->pet->name ?? ('Pet #' . $application->pet_id) }}</span>
+                                <span class="font-extrabold text-[#199CA4] dark:text-[#41C1CB]">{{ $application->resolved_pet_name }}</span>
                             </div>
                             @if($application->documents_verified_at)
                                 <div class="flex items-center justify-between">
@@ -1382,7 +1382,7 @@
                                         </div>
                                         <div>
                                             <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">Schedule Kapon Session</h4>
-                                            <p class="text-[11px] text-slate-400">Pet: {{ $application->pet->name ?? ('Pet #' . $application->pet_id) }}</p>
+                                            <p class="text-[11px] text-slate-400">Pet: {{ $application->resolved_pet_name }}</p>
                                         </div>
                                     </div>
                                     <button type="button" @click="showScheduleModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg">
@@ -1457,7 +1457,7 @@
                                         </div>
                                         <div>
                                             <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">Confirm Kapon Completion</h4>
-                                            <p class="text-[11px] text-slate-400">Pet: {{ $application->pet->name ?? ('Pet #' . $application->pet_id) }}</p>
+                                            <p class="text-[11px] text-slate-400">Pet: {{ $application->resolved_pet_name }}</p>
                                         </div>
                                     </div>
                                     <button type="button" @click="showCompleteModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg">
@@ -1932,7 +1932,7 @@
                             Adoption Handover & Staff Endorsement
                         </h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Pet: <span class="font-semibold text-slate-700 dark:text-slate-200">{{ $application->pet->name ?? 'Pet #' . $application->pet_id }}</span> • 
+                            Pet: <span class="font-semibold text-slate-700 dark:text-slate-200">{{ $application->resolved_pet_name }}</span> • 
                             Adopter: <span class="font-semibold text-slate-700 dark:text-slate-200">{{ $application->applicant_name }}</span>
                         </p>
                     </div>

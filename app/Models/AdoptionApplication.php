@@ -238,6 +238,30 @@ class AdoptionApplication extends Model
         return $this->is_finalized;
     }
 
+    public function getProposedPetNameAttribute(): ?string
+    {
+        if (! $this->message || ! preg_match('/Proposed Pet Name:\s*([^\r\n]+)/i', $this->message, $matches)) {
+            return null;
+        }
+
+        $name = trim($matches[1]);
+        if ($name === '' || in_array(strtolower($name), ['adopted pet', 'rescued pet', 'n/a', 'none'], true)) {
+            return null;
+        }
+
+        return $name;
+    }
+
+    public function getResolvedPetNameAttribute(): string
+    {
+        $officialName = trim((string) ($this->pet?->name ?? ''));
+        if ($officialName !== '') {
+            return $officialName;
+        }
+
+        return $this->proposed_pet_name ?? ('Pet no. ' . $this->pet_id);
+    }
+
     public function getSignatureUrlAttribute(): ?string
     {
         if (!$this->signature_path) {

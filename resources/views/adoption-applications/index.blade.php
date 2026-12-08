@@ -563,7 +563,7 @@
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="font-extrabold text-slate-900 dark:text-white text-sm truncate">
-                                                {{ $pet && !empty($pet->name) ? $pet->name : 'Pet no. ' . $application->pet_id }}
+                                                {{ $application->resolved_pet_name }}
                                             </span>
                                             @if($application->competing_active_count > 1)
                                                 @if($application->is_waitlisted_backup)
@@ -1172,7 +1172,7 @@
                                             <div>
                                                 <div class="flex items-center gap-1.5 flex-wrap">
                                                     <span class="font-extrabold text-slate-900 dark:text-white">
-                                                        {{ $pet && !empty($pet->name) ? $pet->name : 'Pet no. ' . $application->pet_id }}
+                                                        {{ $application->resolved_pet_name }}
                                                     </span>
                                                     @if($application->competing_active_count > 1)
                                                         @if($application->is_waitlisted_backup)

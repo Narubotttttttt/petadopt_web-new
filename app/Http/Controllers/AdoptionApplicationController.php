@@ -331,11 +331,7 @@ class AdoptionApplicationController extends Controller
         }
 
         if ($willBeApproved && ! $wasApproved) {
-            $petUpdate = ['status' => 'pending'];
-            if (empty($application->pet->name) && $application->message && preg_match('/Proposed Pet Name:\s*(.+)/i', $application->message, $matches)) {
-                $petUpdate['name'] = trim($matches[1]);
-            }
-            $application->pet?->update($petUpdate);
+            $application->pet?->update(['status' => 'pending']);
 
             if (!empty($application->applicant_email)) {
                 $user = \App\Models\User::where('email', $application->applicant_email)->first();
@@ -353,7 +349,7 @@ class AdoptionApplicationController extends Controller
                 );
             }
 
-            $petName = $application->pet?->name ?? 'your pet';
+            $petName = $application->resolved_pet_name;
             $isStudent = (strtolower($application->employment_status ?? '') === 'student')
                 || str_contains(strtolower($application->message ?? ''), 'employment status: student')
                 || str_contains(strtolower($application->id_type ?? ''), 'student')
@@ -378,10 +374,11 @@ class AdoptionApplicationController extends Controller
                 ->get();
 
             foreach ($otherApplicants as $otherApp) {
+                $otherPetName = $otherApp->resolved_pet_name;
                 \App\Services\FirebaseNotificationService::sendToUser(
                     $otherApp->applicant_email,
-                    "{$petName} Application Update - Priority Waitlist",
-                    "Another applicant has been scheduled for final screening for {$petName}. Your application has been placed on our priority waitlist. If the pet becomes available, we will contact you immediately, or you can browse other lovely pets available!",
+                    "{$otherPetName} Application Update - Priority Waitlist",
+                    "Another applicant has been scheduled for final screening for {$otherPetName}. Your application has been placed on our priority waitlist. If the pet becomes available, we will contact you immediately, or you can browse other lovely pets available!",
                     ['type' => 'adoption_status', 'status' => 'waitlisted', 'pet_id' => $application->pet_id]
                 );
             }
@@ -516,7 +513,14 @@ class AdoptionApplicationController extends Controller
             'kapon_instructions'     => $kaponInstructions,
         ]);
 
-        $application->pet?->update(['status' => 'adopted']);
+        if ($application->pet) {
+            $petFinalizeUpdates = ['status' => 'adopted'];
+            if (empty(trim((string) $application->pet->name)) && !empty($application->proposed_pet_name)) {
+                $petFinalizeUpdates['name'] = $application->proposed_pet_name;
+            }
+            $application->pet->update($petFinalizeUpdates);
+            $application->load('pet');
+        }
 
         // Check if pet has a custom official name vs empty or default shelter identifier (e.g. "Pet no. 15", "Pet #15")
         $rawPetName = trim((string)($application->pet?->name ?? ''));
@@ -605,7 +609,11 @@ class AdoptionApplicationController extends Controller
         ]);
 
         if ($application->pet && $application->pet->status === 'adopted') {
-            $application->pet->update(['status' => 'pending']);
+            $resetPetUpdates = ['status' => 'pending'];
+            if (!empty($application->proposed_pet_name) && $application->pet->name === $application->proposed_pet_name) {
+                $resetPetUpdates['name'] = null;
+            }
+            $application->pet->update($resetPetUpdates);
         }
 
         return back()->with('success', 'Handover verification and signature have been reset. You can now re-verify documents or sign again.');
