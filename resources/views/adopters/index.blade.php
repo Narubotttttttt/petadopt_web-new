@@ -51,23 +51,17 @@
              kaponAppId: null,
              kaponPetName: '',
              kaponAdopterName: '',
-             kaponMode: 'schedule',
              kaponScheduledDate: '',
              kaponVenue: 'Limketkai Mall (CAWS Kapon Event)',
              kaponInstructions: 'Strictly fast pet: no food or water 8-10 hours prior to surgery.',
-             kaponCompletedAt: '',
-             kaponAttendingVet: '',
 
-             openKaponModal(appId, petName, adopterName, scheduledDate, venue, instructions, mode) {
+             openKaponModal(appId, petName, adopterName, scheduledDate, venue, instructions) {
                  this.kaponAppId = appId;
                  this.kaponPetName = petName || 'Adopted Pet';
                  this.kaponAdopterName = adopterName || 'Adopter';
-                 this.kaponMode = mode || 'schedule';
                  this.kaponScheduledDate = scheduledDate || '';
                  this.kaponVenue = venue || 'Limketkai Mall (CAWS Kapon Event)';
                  this.kaponInstructions = instructions || 'Strictly fast pet: no food or water 8-10 hours prior to surgery.';
-                 this.kaponCompletedAt = new Date().toISOString().slice(0, 10);
-                 this.kaponAttendingVet = '';
                  this.showKaponModal = true;
              },
 
@@ -530,7 +524,7 @@
                                                     $kaponPrefillDate = $app->kapon_scheduled_date ? \Carbon\Carbon::parse($app->kapon_scheduled_date)->format('Y-m-d\TH:i') : '';
                                                 @endphp
                                                 <button type="button"
-                                                    @click='openKaponModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json($kaponPrefillDate), @json($app->kapon_venue ?? ""), @json($app->kapon_instructions ?? ""), "schedule")'
+                                                    @click='openKaponModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json($kaponPrefillDate), @json($app->kapon_venue ?? ""), @json($app->kapon_instructions ?? ""))'
                                                     class="inline-flex items-center gap-1 h-7 px-2 rounded-md border {{ ($app->kapon_status ?? '') === 'scheduled' ? 'border-[#199CA4]/40 bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20' : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60' }} text-[11px] font-bold whitespace-nowrap transition shadow-2xs cursor-pointer"
                                                     title="Schedule or Update Kapon">
                                                     <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -1071,7 +1065,7 @@
             </div>
         </div>
 
-        {{-- Modal 7: Schedule / Complete Kapon Modal --}}
+        {{-- Modal 7: Schedule Kapon Modal --}}
         <div x-show="showKaponModal"
              x-cloak
              class="fixed inset-0 z-50 overflow-y-auto"
@@ -1097,7 +1091,7 @@
                             </div>
                             <div>
                                 <h3 class="text-base font-extrabold text-slate-900 dark:text-white">
-                                    Kapon Schedule & Status
+                                    Schedule Kapon Procedure
                                 </h3>
                                 <p class="text-xs text-slate-400">
                                     For <span class="font-bold text-[#199CA4] dark:text-[#41C1CB]" x-text="kaponPetName"></span> (Adopter: <span class="font-semibold text-slate-700 dark:text-slate-300" x-text="kaponAdopterName"></span>)
@@ -1109,89 +1103,49 @@
                         </button>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#171923]">
-                        <button type="button"
-                                @click="kaponMode = 'schedule'"
-                                :class="kaponMode === 'schedule' ? 'bg-white dark:bg-[#12141C] text-[#199CA4] dark:text-[#41C1CB] shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'"
-                                class="py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer">
-                            Set / Update Schedule
-                        </button>
-                        <button type="button"
-                                @click="kaponMode = 'complete'"
-                                :class="kaponMode === 'complete' ? 'bg-white dark:bg-[#12141C] text-emerald-600 dark:text-emerald-400 shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700'"
-                                class="py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer">
-                            Mark Completed
-                        </button>
-                    </div>
-
                     <form :action="'/adoption-applications/' + kaponAppId + '/kapon'" method="POST" class="space-y-4">
                         @csrf
                         @method('PATCH')
-                        <input type="hidden" name="kapon_action" :value="kaponMode">
+                        <input type="hidden" name="kapon_action" value="schedule">
 
-                        <div x-show="kaponMode === 'schedule'" class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                    Surgery Date & Time <span class="text-rose-500">*</span>
-                                </label>
-                                <input type="datetime-local"
-                                       name="kapon_scheduled_date"
-                                       x-model="kaponScheduledDate"
-                                       :required="kaponMode === 'schedule'"
-                                       class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
-                                <p class="text-[11px] text-slate-400 mt-1">Select the confirmed date and time slot for the spay/neuter surgery.</p>
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                    Kapon Event Venue / Location <span class="text-rose-500">*</span>
-                                </label>
-                                <div class="flex flex-wrap gap-1.5 mb-2">
-                                    <button type="button" @click="kaponVenue = 'Limketkai Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20 transition cursor-pointer">Limketkai Mall</button>
-                                    <button type="button" @click="kaponVenue = 'Centrio Ayala Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Centrio Mall</button>
-                                    <button type="button" @click="kaponVenue = 'SM CDO Downtown (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">SM CDO Downtown</button>
-                                </div>
-                                <input type="text"
-                                       name="kapon_venue"
-                                       x-model="kaponVenue"
-                                       placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Outreach Event"
-                                       :required="kaponMode === 'schedule'"
-                                       class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                    Pre-Surgery & Fasting Instructions
-                                </label>
-                                <textarea name="kapon_instructions"
-                                          x-model="kaponInstructions"
-                                          rows="3"
-                                          class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]"></textarea>
-                                <p class="text-[11px] text-slate-400 mt-1">This will be pushed directly to the adopter's mobile notification and companion card.</p>
-                            </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Surgery Date & Time <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="datetime-local"
+                                   name="kapon_scheduled_date"
+                                   x-model="kaponScheduledDate"
+                                   required
+                                   class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
+                            <p class="text-[11px] text-slate-400 mt-1">Select the confirmed date and time slot for the spay/neuter surgery.</p>
                         </div>
 
-                        <div x-show="kaponMode === 'complete'" class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                    Completion Date
-                                </label>
-                                <input type="date"
-                                       name="kapon_completed_at"
-                                       x-model="kaponCompletedAt"
-                                       class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-emerald-500">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Kapon Event Venue / Location <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                                <button type="button" @click="kaponVenue = 'Limketkai Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20 transition cursor-pointer">Limketkai Mall</button>
+                                <button type="button" @click="kaponVenue = 'Centrio Ayala Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Centrio Mall</button>
+                                <button type="button" @click="kaponVenue = 'SM CDO Downtown (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">SM CDO Downtown</button>
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                    Attending Veterinarian
-                                </label>
-                                <input type="text"
-                                       name="kapon_attending_vet"
-                                       x-model="kaponAttendingVet"
-                                       placeholder="Optional: e.g. Dr. Santos / CAWS Partner Vet"
-                                       class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-emerald-500">
-                                <p class="text-[11px] text-slate-400 mt-1">Marks the pet as neutered/spayed and adds a surgery record to medical logs.</p>
-                            </div>
+                            <input type="text"
+                                   name="kapon_venue"
+                                   x-model="kaponVenue"
+                                   placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Outreach Event"
+                                   required
+                                   class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Pre-Surgery & Fasting Instructions
+                            </label>
+                            <textarea name="kapon_instructions"
+                                      x-model="kaponInstructions"
+                                      rows="3"
+                                      class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]"></textarea>
+                            <p class="text-[11px] text-slate-400 mt-1">This will be pushed directly to the adopter's mobile notification and companion card.</p>
                         </div>
 
                         <div class="pt-3 border-t border-slate-100 dark:border-white/[0.08] flex items-center justify-end gap-2.5">
@@ -1201,10 +1155,9 @@
                                 Cancel
                             </button>
                             <button type="submit"
-                                    :class="kaponMode === 'complete' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#199CA4] hover:bg-[#147a80]'"
-                                    class="px-4 py-2 rounded-xl text-white text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5">
+                                    class="px-4 py-2 rounded-xl bg-[#199CA4] hover:bg-[#147a80] text-white text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                <span x-text="kaponMode === 'complete' ? 'Confirm Kapon Completed' : 'Confirm & Notify Adopter'"></span>
+                                <span>Confirm & Notify Adopter</span>
                             </button>
                         </div>
                     </form>

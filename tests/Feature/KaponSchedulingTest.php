@@ -274,7 +274,8 @@ class KaponSchedulingTest extends TestCase
         $filteredResponse->assertSee('Choco');
         $filteredResponse->assertSee('Kapon: Awaiting Schedule');
         $filteredResponse->assertSee('Schedule Kapon');
-        $filteredResponse->assertSee('Kapon Schedule & Status', false);
+        $filteredResponse->assertSee('Schedule Kapon Procedure', false);
+        $filteredResponse->assertDontSee('Mark Completed');
         $filteredResponse->assertDontSee('Pedro Scheduled');
         $filteredResponse->assertDontSee('Ana Completed');
 
