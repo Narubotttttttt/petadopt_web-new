@@ -735,31 +735,6 @@
                     </template>
                 </div>
 
-                {{-- Card 3: Shelter Clinical Protocols --}}
-                <div class="bg-white dark:bg-[#12141C] p-5 rounded-2xl sm:rounded-3xl shadow-sm dark:shadow-xl dark:shadow-black/40 border border-slate-200/80 dark:border-white/[0.07] space-y-2.5">
-                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 block">
-                        Shelter Clinical Protocols
-                    </span>
-                    <ul class="space-y-2 text-xs text-slate-600 dark:text-slate-400">
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4] mt-1.5 shrink-0"></span>
-                            <span><strong>Core Vaccines:</strong> 5-in-1 / DHPP at puppyhood; booster scheduled at 6 months or annually.</span>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4] mt-1.5 shrink-0"></span>
-                            <span><strong>Anti-Rabies:</strong> Mandated annual booster for all dogs & cats.</span>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4] mt-1.5 shrink-0"></span>
-                            <span><strong>Routine Deworming:</strong> Administered every 3 months for internal parasite prevention.</span>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#199CA4] mt-1.5 shrink-0"></span>
-                            <span><strong>Adopter Push Reminders:</strong> Automatically sent to adopters 1 month prior to the reminder date. Shelter does not enforce or monitor follow-up dates.</span>
-                        </li>
-                    </ul>
-                </div>
-
             </div>
 
         </div>
