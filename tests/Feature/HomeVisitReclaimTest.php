@@ -170,4 +170,38 @@ class HomeVisitReclaimTest extends TestCase
         $second->assertRedirect();
         $second->assertSessionHasErrors('home_visit');
     }
+
+    public function test_voluntary_no_sanction_reclaim_is_rejected_and_neglect_visit_notice_works(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Admin Jane', 'email_verified_at' => now()]);
+        $data = $this->createFinalizedAdoption($admin);
+
+        // No-sanction / voluntary surrender option must be rejected
+        $rejected = $this->actingAs($admin)->post(
+            route('adopters.home-visit-reclaim', $data['application']->id),
+            [
+                'action_type' => 'reclaim',
+                'home_visit_date' => '2026-12-08',
+                'home_visit_condition' => 'neglect_observed',
+                'notes' => 'Attempt without sanction.',
+                'adopter_sanction' => 'none',
+            ]
+        );
+        $rejected->assertSessionHasErrors('adopter_sanction');
+        $this->assertSame('approved', $data['application']->fresh()->status);
+
+        // Logging neglect_observed before reclaim succeeds cleanly
+        $neglectVisit = $this->actingAs($admin)->post(
+            route('adopters.home-visit-reclaim', $data['application']->id),
+            [
+                'action_type' => 'log_visit',
+                'home_visit_date' => '2026-12-08',
+                'home_visit_condition' => 'neglect_observed',
+                'notes' => 'Unclean enclosure observed during home inspection.',
+            ]
+        );
+        $neglectVisit->assertRedirect();
+        $neglectVisit->assertSessionHas('success');
+        $this->assertSame('neglect_observed', $data['application']->fresh()->home_visit_condition);
+    }
 }

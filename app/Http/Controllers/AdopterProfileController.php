@@ -285,8 +285,34 @@ class AdopterProfileController extends Controller
 
         $statusDisplayName = match($request->status) {
             'blacklisted' => 'Blacklisted',
-            default => 'Active'
+            'restricted'  => 'Restricted',
+            default       => 'Active'
         };
+
+        if (! empty($profile->email) && in_array($request->status, ['blacklisted', 'restricted'], true)) {
+            $reasonSuffix = ! empty($request->admin_notes) ? (' Reason: ' . $request->admin_notes) : '';
+            if ($request->status === 'blacklisted') {
+                $notifTitle = 'Adoption Account Blacklisted - CAWS Shelter';
+                $notifBody = ! empty($request->admin_notes)
+                    ? "Your CAWS adoption account has been permanently blacklisted and you are no longer permitted to adopt from our shelter.{$reasonSuffix}"
+                    : 'Your CAWS adoption account has been permanently blacklisted due to a shelter welfare or contract violation. Please contact CAWS Shelter for clarification.';
+            } else {
+                $notifTitle = 'Account Restricted - CAWS Shelter';
+                $notifBody = ! empty($request->admin_notes)
+                    ? "Your CAWS adoption account has been restricted and you are currently not permitted to adopt from our shelter.{$reasonSuffix}"
+                    : 'Your CAWS adoption account has been restricted due to a shelter welfare or compliance concern. Please contact CAWS Shelter for clarification.';
+            }
+
+            FirebaseNotificationService::sendToUser(
+                $profile->email,
+                $notifTitle,
+                $notifBody,
+                [
+                    'type'       => 'adopter_status_' . $request->status,
+                    'profile_id' => (string) $profile->id,
+                ]
+            );
+        }
 
         return back()->with('success', "Updated status for {$profile->full_name} to {$statusDisplayName}.");
     }
@@ -312,7 +338,7 @@ class AdopterProfileController extends Controller
             'home_visit_date'      => 'required|date',
             'home_visit_condition' => 'required|in:satisfactory,needs_followup,neglect_observed',
             'notes'                => 'required|string|max:1500',
-            'adopter_sanction'     => 'nullable|in:none,restricted,blacklisted',
+            'adopter_sanction'     => 'nullable|in:restricted,blacklisted',
         ]);
 
         $conditionLabels = [
@@ -326,7 +352,7 @@ class AdopterProfileController extends Controller
         $petName = $pet?->name ?: ('Pet no. ' . $application->pet_id);
         $isReclaim = $validated['action_type'] === 'reclaim';
 
-        $requestedSanction = $validated['adopter_sanction'] ?? ($isReclaim ? 'restricted' : 'none');
+        $requestedSanction = $validated['adopter_sanction'] ?? ($isReclaim ? 'restricted' : null);
         if ($requestedSanction === 'blacklisted' && $actor->role !== 'admin') {
             $requestedSanction = 'restricted';
         }
@@ -373,10 +399,10 @@ class AdopterProfileController extends Controller
                 $existingNotes = $profile->admin_notes ? ($profile->admin_notes . ' | ') : '';
                 if ($isReclaim) {
                     $newNote = "Home Visit Reclaim ({$visitDateFormatted}): {$petName} returned to CAWS shelter [{$conditionLabel}] by {$actor->name}. Reason: {$validated['notes']}";
-                    $profileUpdates = ['admin_notes' => $existingNotes . $newNote];
-                    if ($requestedSanction !== 'none') {
-                        $profileUpdates['status'] = $requestedSanction;
-                    }
+                    $profileUpdates = [
+                        'admin_notes' => $existingNotes . $newNote,
+                        'status'      => in_array($requestedSanction, ['restricted', 'blacklisted'], true) ? $requestedSanction : 'restricted',
+                    ];
                     $profile->update($profileUpdates);
                 } else {
                     $newNote = "Home Visit Logged ({$visitDateFormatted}): {$petName} [{$conditionLabel}] by {$actor->name}. Notes: {$validated['notes']}";
@@ -397,6 +423,17 @@ class AdopterProfileController extends Controller
                     "Following a home visitation on {$visitDateFormatted}, {$petName} has been returned to CAWS shelter custody. Reason: {$validated['notes']}",
                     [
                         'type'           => 'pet_custody_reclaimed',
+                        'pet_id'         => (string) $application->pet_id,
+                        'application_id' => (string) $application->id,
+                    ]
+                );
+            } elseif ($validated['home_visit_condition'] === 'neglect_observed') {
+                FirebaseNotificationService::sendToUser(
+                    $application->applicant_email,
+                    'Home Visitation Welfare Notice - CAWS Shelter',
+                    "Following a CAWS home visitation on {$visitDateFormatted} for {$petName}, signs of improper care or neglect were recorded. Findings: {$validated['notes']}. Please address these immediately; continued neglect may result in shelter reclaim and account restriction.",
+                    [
+                        'type'           => 'home_visit_neglect_notice',
                         'pet_id'         => (string) $application->pet_id,
                         'application_id' => (string) $application->id,
                     ]

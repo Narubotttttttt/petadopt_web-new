@@ -986,7 +986,6 @@
                                 @if(Auth::user()?->role === 'admin')
                                     <option value="blacklisted">Blacklist Adopter Permanently</option>
                                 @endif
-                                <option value="none">No Sanction (Voluntary / Mutual Return)</option>
                             </select>
                             <p class="text-[11px] text-rose-700 dark:text-rose-400 leading-relaxed">
                                 Reclaiming moves this pet to In Shelter status so veterinary staff can inspect and clear it before making it available again. Past adoption history stays preserved.
@@ -1000,7 +999,7 @@
                             <div class="flex flex-wrap gap-1.5 mb-2">
                                 <button type="button" @click="visitNotes = 'Pet is healthy, clean, and well-cared for during home visitation.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Healthy &amp; satisfactory</button>
                                 <button type="button" @click="visitNotes = 'Improper living condition and neglected care observed during home visitation; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:bg-rose-100 transition cursor-pointer">Neglect observed</button>
-                                <button type="button" @click="visitNotes = 'Adopter voluntarily surrendered pet back to CAWS shelter custody.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Voluntary surrender</button>
+                                <button type="button" @click="visitNotes = 'Adopter failed post-adoption care compliance requirements; pet reclaimed by CAWS.'" class="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Care non-compliance</button>
                             </div>
                             <textarea name="notes" rows="3" x-model="visitNotes" required placeholder="Enter inspection details, pet condition observed, or reason for shelter reclaim..."
                                 class="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-white rounded-xl focus:bg-white dark:focus:bg-[#0C0D13] focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 transition placeholder-slate-400 dark:placeholder-slate-500 font-medium"></textarea>
