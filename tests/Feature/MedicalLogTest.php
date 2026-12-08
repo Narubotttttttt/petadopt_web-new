@@ -618,5 +618,31 @@ class MedicalLogTest extends TestCase
         $this->assertEquals('Review Dedication & Determine Standing', $deceasedNotif['action_hint']);
         $this->assertStringContainsString('tab=pet_dedications', $deceasedNotif['action_url']);
     }
+
+    public function test_medical_log_create_and_edit_lock_administered_by_to_signed_in_user_without_dropdown(): void
+    {
+        $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Other Staff Member', 'email_verified_at' => now()]);
+        $pet = Pet::create(['name' => 'Kopi', 'type' => 'dog', 'status' => 'available']);
+
+        $createResponse = $this->actingAs($this->staff)->get(route('medical-logs.create', ['pet_id' => $pet->id]));
+        $createResponse->assertStatus(200);
+        $createResponse->assertSee($this->staff->name . ' (Authorized Staff)', false);
+        $createResponse->assertSee('Signed In', false);
+        $createResponse->assertDontSee('<select', false);
+        $createResponse->assertDontSee('Other Staff Member', false);
+
+        $log = MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => now()->toDateString(),
+            'category' => 'vaccination',
+            'administered_by' => $otherStaff->name,
+            'created_by' => $otherStaff->id,
+        ]);
+
+        $editResponse = $this->actingAs($this->staff)->get(route('medical-logs.edit', $log));
+        $editResponse->assertStatus(200);
+        $editResponse->assertSee($this->staff->name . ' (Authorized Staff)', false);
+        $editResponse->assertDontSee('<select', false);
+    }
 }
 
