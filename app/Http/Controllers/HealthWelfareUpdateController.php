@@ -8,11 +8,14 @@ use App\Models\MedicalLog;
 use App\Models\PetHealthUpdate;
 use App\Models\User;
 use App\Services\AdminNotificationService;
+use App\Services\FirebaseNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class HealthWelfareUpdateController extends Controller
@@ -24,8 +27,14 @@ class HealthWelfareUpdateController extends Controller
         $status           = $request->query('status', 'all'); // all, healthy, minor_issue, under_treatment
         $species          = $request->query('species', 'all'); // all, dog, cat
         $period           = $request->query('period', 'all');  // all, this_month, last_month, last_3_months
+        $submission       = $request->query('submission', 'all'); // all, submitted, missing
         $vetStatus        = $request->query('vet_status', 'all'); // all, pending, verified, rejected
         $dedicationFilter = $request->query('dedication_filter', 'all'); // all, pending, cleared, neglect
+
+        $defaultMonth = ($tab === 'monthly_updates') ? now()->format('Y-m') : 'all';
+        $rawMonth = trim((string) $request->query('month', $defaultMonth));
+        [$selectedMonth, $monthStart, $monthEnd, $selectedMonthLabel] = $this->resolveMonthWindow($rawMonth, $defaultMonth);
+        $availableMonths = $this->buildAvailableMonths();
 
         AdminNotificationService::markHealthWelfareUpdatesViewed();
 
@@ -107,7 +116,9 @@ class HealthWelfareUpdateController extends Controller
             });
         }
 
-        if ($period === 'this_month') {
+        if ($monthStart && $monthEnd) {
+            $this->applyMonthDateFilter($query, 'check_in_date', $monthStart, $monthEnd);
+        } elseif ($period === 'this_month') {
             $query->whereBetween('check_in_date', [now()->startOfMonth(), now()->endOfMonth()]);
         } elseif ($period === 'last_month') {
             $query->whereBetween('check_in_date', [now()->subMonth()->startOfMonth(), now()->subMonth()->endOfMonth()]);
@@ -117,12 +128,22 @@ class HealthWelfareUpdateController extends Controller
 
         $reports = $query->latest('check_in_date')->latest('created_at')->paginate(12)->withQueryString();
 
+        // Missing Monthly Submissions (for selected month)
+        $missingSubmissions = ($tab === 'monthly_updates' && $monthStart && $monthEnd)
+            ? $this->getMissingMonthlySubmissions($monthStart, $monthEnd, $selectedMonth, $search, $species)
+            : collect();
+        $missingMonthlyCount = $missingSubmissions->count();
+
         // Veterinary External Proofs Submissions
         $vetQuery = MedicalLog::where('is_external', true)->with([
             'pet',
             'creator.adoptersProfile',
             'verifier'
         ]);
+
+        if ($monthStart && $monthEnd && $tab === 'vet_proofs') {
+            $this->applyMonthDateFilter($vetQuery, 'date', $monthStart, $monthEnd);
+        }
 
         if (!empty($search)) {
             $vetQuery->where(function ($q) use ($search) {
@@ -176,6 +197,10 @@ class HealthWelfareUpdateController extends Controller
             });
         }
 
+        if ($monthStart && $monthEnd && $tab === 'pet_dedications') {
+            $this->applyMonthDateFilter($dedicationQuery, 'check_in_date', $monthStart, $monthEnd);
+        }
+
         if ($dedicationFilter === 'pending') {
             $dedicationQuery->where(function($q) {
                 $q->whereNull('review_decision')->orWhere('review_decision', 'pending');
@@ -196,11 +221,17 @@ class HealthWelfareUpdateController extends Controller
         $verifiedVetLogsCount  = MedicalLog::where('is_external', true)->where('verification_status', 'verified')->count();
         $rejectedVetLogsCount  = MedicalLog::where('is_external', true)->where('verification_status', 'rejected')->count();
 
-        // Monthly Updates KPI statistics (living pets)
-        $totalReports     = PetHealthUpdate::where('health_status', '!=', 'deceased')->count();
-        $thisMonthReports = PetHealthUpdate::where('health_status', '!=', 'deceased')->whereBetween('check_in_date', [now()->startOfMonth(), now()->endOfMonth()])->count();
-        $healthyReports   = PetHealthUpdate::where('health_status', 'healthy')->count();
-        $attentionReports = PetHealthUpdate::whereIn('health_status', ['minor_issue', 'under_treatment'])->count();
+        // Monthly Updates KPI statistics (living pets, scoped by selected month when active)
+        $monthlyStatsBase = PetHealthUpdate::where('health_status', '!=', 'deceased');
+        if ($monthStart && $monthEnd && $tab === 'monthly_updates') {
+            $this->applyMonthDateFilter($monthlyStatsBase, 'check_in_date', $monthStart, $monthEnd);
+        }
+
+        $allTimeReportsCount = PetHealthUpdate::where('health_status', '!=', 'deceased')->count();
+        $totalReports        = (clone $monthlyStatsBase)->count();
+        $thisMonthReports    = PetHealthUpdate::where('health_status', '!=', 'deceased')->whereBetween('check_in_date', [now()->startOfMonth(), now()->endOfMonth()])->count();
+        $healthyReports      = (clone $monthlyStatsBase)->where('health_status', 'healthy')->count();
+        $attentionReports    = (clone $monthlyStatsBase)->whereIn('health_status', ['minor_issue', 'under_treatment'])->count();
 
         // Dedications & Memorials KPI statistics
         $totalDedicationsCount      = PetHealthUpdate::where('health_status', 'deceased')->count();
@@ -224,6 +255,13 @@ class HealthWelfareUpdateController extends Controller
             'status',
             'species',
             'period',
+            'submission',
+            'selectedMonth',
+            'selectedMonthLabel',
+            'availableMonths',
+            'missingSubmissions',
+            'missingMonthlyCount',
+            'allTimeReportsCount',
             'vetStatus',
             'dedicationFilter',
             'totalVetLogsCount',
@@ -365,9 +403,278 @@ class HealthWelfareUpdateController extends Controller
         return back()->with('success', "Deceased report for {$petName} verified as accidental / natural passing. Adopter remains in good standing, and 1 adoption slot has been freed up under household limit.");
     }
 
+    public function sendMonthlyReminder(Request $request): RedirectResponse
+    {
+        $actor = Auth::user();
+        if (! $actor || ! in_array($actor->role, ['admin', 'staff'], true)) {
+            abort(403, 'Unauthorized.');
+        }
+
+        $validated = $request->validate([
+            'month'          => ['required', 'date_format:Y-m'],
+            'application_id' => ['nullable', 'integer', 'exists:adoption_applications,id'],
+            'send_all'       => ['nullable', 'boolean'],
+        ]);
+
+        $monthKey = $validated['month'];
+        $monthStart = Carbon::createFromFormat('Y-m', $monthKey)->startOfMonth();
+        $monthEnd = $monthStart->copy()->endOfMonth();
+        $monthLabel = $monthStart->format('F Y');
+
+        if (! empty($validated['application_id'])) {
+            $missing = $this->getMissingMonthlySubmissions($monthStart, $monthEnd, $monthKey)
+                ->first(fn ($item) => (int) $item->application->id === (int) $validated['application_id']);
+
+            if (! $missing) {
+                return back()->with('success', "No pending {$monthLabel} monthly update reminder needed for this adoption.");
+            }
+
+            $petName = $missing->pet->name ?: ('Pet no. ' . $missing->pet->id);
+            $adopterName = $missing->adopter_name;
+            $delivered = $missing->adopter_email
+                ? FirebaseNotificationService::sendToUser(
+                    $missing->adopter_email,
+                    'Monthly Pet Update Needed - CAWS Shelter',
+                    "Hi {$adopterName}, please submit your {$monthLabel} monthly health & photo update for {$petName} in the CAWS PetAdopt app.",
+                    [
+                        'type'           => 'monthly_update_reminder',
+                        'pet_id'         => (string) $missing->pet->id,
+                        'application_id' => (string) $missing->application->id,
+                        'month'          => $monthKey,
+                    ]
+                )
+                : false;
+
+            Cache::put("monthly_reminder:{$monthKey}:app:{$missing->application->id}", now()->format('M d, h:i A'), now()->addDays(14));
+
+            if ($delivered) {
+                return back()->with('success', "Sent {$monthLabel} monthly update notification to {$adopterName} for {$petName}.");
+            }
+
+            return back()->with('warning', "Reminder logged for {$adopterName} ({$petName}), but they have no registered mobile push token yet.");
+        }
+
+        if ($request->boolean('send_all')) {
+            $missingList = $this->getMissingMonthlySubmissions($monthStart, $monthEnd, $monthKey);
+            if ($missingList->isEmpty()) {
+                return back()->with('success', "All active adopters have already submitted their {$monthLabel} monthly update.");
+            }
+
+            $sentCount = 0;
+            $noTokenCount = 0;
+
+            foreach ($missingList as $item) {
+                $petName = $item->pet->name ?: ('Pet no. ' . $item->pet->id);
+                $adopterName = $item->adopter_name;
+                $delivered = $item->adopter_email
+                    ? FirebaseNotificationService::sendToUser(
+                        $item->adopter_email,
+                        'Monthly Pet Update Needed - CAWS Shelter',
+                        "Hi {$adopterName}, please submit your {$monthLabel} monthly health & photo update for {$petName} in the CAWS PetAdopt app.",
+                        [
+                            'type'           => 'monthly_update_reminder',
+                            'pet_id'         => (string) $item->pet->id,
+                            'application_id' => (string) $item->application->id,
+                            'month'          => $monthKey,
+                        ]
+                    )
+                    : false;
+
+                Cache::put("monthly_reminder:{$monthKey}:app:{$item->application->id}", now()->format('M d, h:i A'), now()->addDays(14));
+
+                if ($delivered) {
+                    $sentCount++;
+                } else {
+                    $noTokenCount++;
+                }
+            }
+
+            $suffix = $noTokenCount > 0 ? " ({$noTokenCount} without registered mobile push token)" : '';
+
+            return back()->with(
+                $sentCount > 0 ? 'success' : 'warning',
+                "Sent {$sentCount} {$monthLabel} monthly update notification(s).{$suffix}"
+            );
+        }
+
+        return back()->with('warning', 'Please select an adopter or use Notify All Needed.');
+    }
+
     public function markViewed(): JsonResponse
     {
         AdminNotificationService::markHealthWelfareUpdatesViewed();
         return response()->json(['success' => true]);
+    }
+
+    private function resolveMonthWindow(string $rawMonth, string $defaultMonth): array
+    {
+        if ($rawMonth === 'all') {
+            return ['all', null, null, 'All Months'];
+        }
+
+        $candidate = preg_match('/^\d{4}-\d{2}$/', $rawMonth) ? $rawMonth : $defaultMonth;
+        if ($candidate === 'all') {
+            return ['all', null, null, 'All Months'];
+        }
+
+        try {
+            $start = Carbon::createFromFormat('Y-m', $candidate)->startOfMonth();
+        } catch (\Throwable $e) {
+            $start = now()->startOfMonth();
+            $candidate = $start->format('Y-m');
+        }
+
+        return [$candidate, $start, $start->copy()->endOfMonth(), $start->format('F Y')];
+    }
+
+    private function applyMonthDateFilter($query, string $dateColumn, ?Carbon $monthStart, ?Carbon $monthEnd): void
+    {
+        if (! $monthStart || ! $monthEnd) {
+            return;
+        }
+
+        $startDate = $monthStart->toDateString();
+        $endDate = $monthEnd->toDateString();
+
+        $query->where(function ($q) use ($dateColumn, $startDate, $endDate, $monthStart, $monthEnd) {
+            $q->whereBetween($dateColumn, [$startDate, $endDate])
+              ->orWhere(function ($fallbackQ) use ($dateColumn, $monthStart, $monthEnd) {
+                  $fallbackQ->whereNull($dateColumn)
+                            ->whereBetween('created_at', [$monthStart, $monthEnd]);
+              });
+        });
+    }
+
+    private function buildAvailableMonths(): array
+    {
+        $months = [];
+        $earliestUpdate = PetHealthUpdate::min('check_in_date');
+        $earliestAdoption = AdoptionApplication::where('status', 'approved')
+            ->whereNotNull('documents_verified_at')
+            ->min('approved_at');
+
+        $earliestDate = collect([$earliestUpdate, $earliestAdoption])
+            ->filter()
+            ->map(fn ($d) => Carbon::parse($d)->startOfMonth())
+            ->min();
+
+        $cursor = now()->startOfMonth();
+        $floor = $earliestDate && $earliestDate->lessThan($cursor->copy()->subMonths(11))
+            ? $earliestDate->copy()
+            : $cursor->copy()->subMonths(11);
+
+        $minFloor = $cursor->copy()->subMonths(23);
+        if ($floor->lessThan($minFloor)) {
+            $floor = $minFloor;
+        }
+
+        while ($cursor->greaterThanOrEqualTo($floor)) {
+            $key = $cursor->format('Y-m');
+            $months[$key] = $cursor->format('F Y');
+            $cursor->subMonth();
+        }
+
+        return $months;
+    }
+
+    private function getMissingMonthlySubmissions(
+        Carbon $monthStart,
+        Carbon $monthEnd,
+        string $monthKey,
+        string $search = '',
+        string $species = 'all'
+    ): Collection {
+        $deceasedPetIds = PetHealthUpdate::where('health_status', 'deceased')
+            ->pluck('pet_id')
+            ->filter()
+            ->unique()
+            ->all();
+
+        $submittedQuery = PetHealthUpdate::where('health_status', '!=', 'deceased');
+        $this->applyMonthDateFilter($submittedQuery, 'check_in_date', $monthStart, $monthEnd);
+        $submittedPetIds = $submittedQuery->pluck('pet_id')
+            ->filter()
+            ->unique()
+            ->all();
+
+        $apps = AdoptionApplication::with(['pet', 'user.adoptersProfile'])
+            ->where('status', 'approved')
+            ->whereNotNull('documents_verified_at')
+            ->latest('approved_at')
+            ->get();
+
+        $emails = $apps->pluck('applicant_email')->filter()->map(fn ($e) => strtolower(trim($e)))->unique()->all();
+        $usersByEmail = User::whereIn('email', $emails)->get()->keyBy(fn ($u) => strtolower(trim($u->email)));
+        $profilesByEmail = AdoptersProfile::whereIn('email', $emails)->get()->keyBy(fn ($p) => strtolower(trim($p->email)));
+
+        $latestUpdatesByPet = PetHealthUpdate::where('health_status', '!=', 'deceased')
+            ->orderByDesc('check_in_date')
+            ->orderByDesc('created_at')
+            ->get()
+            ->unique('pet_id')
+            ->keyBy('pet_id');
+
+        $searchLower = mb_strtolower($search);
+
+        return $apps->filter(function ($app) use ($monthEnd, $deceasedPetIds, $submittedPetIds, $species) {
+            $pet = $app->pet;
+            if (! $pet || $pet->status === 'deceased') {
+                return false;
+            }
+            if (in_array($pet->id, $deceasedPetIds, true) || in_array($pet->id, $submittedPetIds, true)) {
+                return false;
+            }
+
+            $adoptedAt = $app->approved_at ?? $app->documents_verified_at ?? $app->signed_at ?? $app->created_at;
+            if ($adoptedAt && Carbon::parse($adoptedAt)->greaterThan($monthEnd)) {
+                return false;
+            }
+
+            if ($species !== 'all' && strtolower((string) $pet->type) !== strtolower($species)) {
+                return false;
+            }
+
+            return true;
+        })->map(function ($app) use ($usersByEmail, $profilesByEmail, $latestUpdatesByPet, $monthKey) {
+            $pet = $app->pet;
+            $emailKey = strtolower(trim((string) ($app->applicant_email ?: $app->user?->email)));
+            $user = $app->user ?: $usersByEmail->get($emailKey);
+            $profile = $user?->adoptersProfile ?: $profilesByEmail->get($emailKey);
+
+            $adopterName = $profile?->full_name ?: ($app->applicant_name ?: ($user?->name ?: 'Adopter'));
+            $adopterCode = $profile?->adopter_code ?: ($user ? sprintf('ADP-%04d', $user->id) : sprintf('APP-%04d', $app->id));
+            $adopterEmail = $app->applicant_email ?: $user?->email;
+            $adopterPhone = $profile?->phone ?: $app->applicant_phone;
+            $adoptedAt = $app->approved_at ?? $app->documents_verified_at ?? $app->signed_at ?? $app->created_at;
+
+            return (object) [
+                'application'      => $app,
+                'pet'              => $pet,
+                'adopter_name'     => $adopterName,
+                'adopter_code'     => $adopterCode,
+                'adopter_email'    => $adopterEmail,
+                'adopter_phone'    => $adopterPhone,
+                'adopted_at'       => $adoptedAt ? Carbon::parse($adoptedAt) : null,
+                'last_update'      => $latestUpdatesByPet->get($pet->id),
+                'reminder_sent_at' => Cache::get("monthly_reminder:{$monthKey}:app:{$app->id}"),
+                'has_fcm_token'    => ! empty($user?->fcm_token),
+            ];
+        })->filter(function ($item) use ($searchLower) {
+            if ($searchLower === '') {
+                return true;
+            }
+
+            $haystack = mb_strtolower(implode(' ', array_filter([
+                $item->adopter_name,
+                $item->adopter_code,
+                $item->adopter_email,
+                $item->adopter_phone,
+                $item->pet->name ?? '',
+                $item->pet->breed ?? '',
+                $item->pet->type ?? '',
+            ])));
+
+            return str_contains($haystack, $searchLower);
+        })->values();
     }
 }

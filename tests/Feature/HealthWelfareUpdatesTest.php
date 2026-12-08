@@ -254,4 +254,305 @@ class HealthWelfareUpdatesTest extends TestCase
         $dedicationResponse->assertSee('https://caws-petadoption.vercel.app/storage/health_updates/legacy_memorial.jpg', false);
         $dedicationResponse->assertDontSee('http://localhost:8000/storage/health_updates/legacy_memorial.jpg', false);
     }
+
+    public function test_monthly_updates_separate_submitted_and_missing_adopters_for_selected_month(): void
+    {
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'email_verified_at' => now(),
+        ]);
+
+        // 1. Adopted in October, SUBMITTED in November -> shows under Submitted for Nov 2026
+        $adopterSubmitted = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Elena Submitted',
+            'email' => 'elena@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $petSubmitted = Pet::create([
+            'name' => 'Brownie',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $petSubmitted->id,
+            'user_id' => $adopterSubmitted->id,
+            'applicant_name' => 'Elena Submitted',
+            'applicant_email' => $adopterSubmitted->email,
+            'status' => 'approved',
+            'approved_at' => '2026-10-15 10:00:00',
+            'documents_verified_at' => '2026-10-15 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+        PetHealthUpdate::create([
+            'pet_id' => $petSubmitted->id,
+            'user_id' => $adopterSubmitted->id,
+            'photo_path' => 'pet-updates/brownie_nov.jpg',
+            'health_status' => 'healthy',
+            'notes' => 'Brownie November check-in completed.',
+            'check_in_date' => '2026-11-18',
+            'status' => 'submitted',
+        ]);
+
+        // 2. Adopted in October, MISSING November check-in -> shows under Did Not Submit for Nov 2026
+        $adopterMissing = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Marco Missing',
+            'email' => 'marco@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $petMissing = Pet::create([
+            'name' => 'Nala',
+            'type' => 'cat',
+            'breed' => 'Puspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $petMissing->id,
+            'user_id' => $adopterMissing->id,
+            'applicant_name' => 'Marco Missing',
+            'applicant_email' => $adopterMissing->email,
+            'status' => 'approved',
+            'approved_at' => '2026-10-20 10:00:00',
+            'documents_verified_at' => '2026-10-20 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        // 3. Adopted in December -> must NOT appear as missing in November
+        $adopterDec = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Nina December',
+            'email' => 'nina@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $petDec = Pet::create([
+            'name' => 'Coco',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $petDec->id,
+            'user_id' => $adopterDec->id,
+            'applicant_name' => 'Nina December',
+            'applicant_email' => $adopterDec->email,
+            'status' => 'approved',
+            'approved_at' => '2026-12-03 10:00:00',
+            'documents_verified_at' => '2026-12-03 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        // 4. Deceased pet -> must NOT appear in Did Not Submit
+        $adopterDeceased = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Leo Memorial',
+            'email' => 'leo@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $petDeceased = Pet::create([
+            'name' => 'Shadow',
+            'type' => 'cat',
+            'breed' => 'Puspin',
+            'status' => 'deceased',
+            'added_by_user_id' => $staff->id,
+        ]);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $petDeceased->id,
+            'user_id' => $adopterDeceased->id,
+            'applicant_name' => 'Leo Memorial',
+            'applicant_email' => $adopterDeceased->email,
+            'status' => 'approved',
+            'approved_at' => '2026-10-10 10:00:00',
+            'documents_verified_at' => '2026-10-10 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+        PetHealthUpdate::create([
+            'pet_id' => $petDeceased->id,
+            'user_id' => $adopterDeceased->id,
+            'photo_path' => 'pet-updates/shadow_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Passed peacefully.',
+            'check_in_date' => '2026-11-05',
+            'status' => 'memorial_recorded',
+        ]);
+
+        $response = $this->actingAs($staff)->get('/health-welfare-updates?tab=monthly_updates&month=2026-11');
+        $response->assertStatus(200);
+        $response->assertSeeText('Submitted for November 2026 (1)');
+        $response->assertSeeText('Elena Submitted');
+        $response->assertSeeText('Brownie');
+        $response->assertSeeText('Did Not Submit for November 2026 (1)');
+        $response->assertSeeText('Marco Missing');
+        $response->assertSeeText('Nala');
+        $response->assertSeeText('Send Reminder');
+        $response->assertSeeText('Notify All Needed (1)');
+        $response->assertDontSeeText('Nina December');
+        $response->assertDontSeeText('Leo Memorial');
+
+        $missingOnly = $this->actingAs($staff)->get('/health-welfare-updates?tab=monthly_updates&month=2026-11&submission=missing');
+        $missingOnly->assertStatus(200);
+        $missingOnly->assertSeeText('Marco Missing');
+        $missingOnly->assertDontSeeText('Elena Submitted');
+    }
+
+    public function test_staff_can_send_monthly_reminder_notification_to_missing_adopter_and_bulk(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://oauth2.googleapis.com/*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'mock_token', 'expires_in' => 3600]),
+            'https://fcm.googleapis.com/*'    => \Illuminate\Support\Facades\Http::response(['name' => 'projects/mock/messages/123']),
+        ]);
+
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'email_verified_at' => now(),
+        ]);
+
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Marco Missing',
+            'email' => 'marco.push@example.com',
+            'email_verified_at' => now(),
+            'fcm_token' => 'fake_fcm_token_marco',
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Nala',
+            'type' => 'cat',
+            'breed' => 'Puspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        $app = \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Marco Missing',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+            'approved_at' => '2026-10-20 10:00:00',
+            'documents_verified_at' => '2026-10-20 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        // Guest and non-staff cannot trigger reminder notifications
+        $this->post('/health-welfare-updates/send-monthly-reminder', [
+            'month' => '2026-11',
+            'application_id' => $app->id,
+        ])->assertRedirect('/login');
+
+        $this->actingAs($adopter)->post('/health-welfare-updates/send-monthly-reminder', [
+            'month' => '2026-11',
+            'application_id' => $app->id,
+        ])->assertStatus(403);
+
+        // Single adopter reminder
+        $singleResponse = $this->actingAs($staff)->post('/health-welfare-updates/send-monthly-reminder', [
+            'month' => '2026-11',
+            'application_id' => $app->id,
+        ]);
+        $singleResponse->assertRedirect();
+        $singleResponse->assertSessionHas('success');
+
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), 'fcm.googleapis.com')) {
+                return false;
+            }
+            $data = $request->data();
+            return ($data['message']['data']['type'] ?? null) === 'monthly_update_reminder'
+                && ($data['message']['data']['month'] ?? null) === '2026-11'
+                && str_contains($data['message']['notification']['body'] ?? '', 'November 2026')
+                && str_contains($data['message']['notification']['body'] ?? '', 'Nala');
+        });
+
+        // Bulk reminder for remaining missing adopters
+        $bulkResponse = $this->actingAs($staff)->post('/health-welfare-updates/send-monthly-reminder', [
+            'month' => '2026-11',
+            'send_all' => '1',
+        ]);
+        $bulkResponse->assertRedirect();
+        $bulkResponse->assertSessionHas('success');
+
+        // UI now reflects Resend Reminder after notification recorded
+        $afterPage = $this->actingAs($staff)->get('/health-welfare-updates?tab=monthly_updates&month=2026-11');
+        $afterPage->assertSeeText('Resend Reminder');
+    }
+
+    public function test_vet_proofs_and_dedications_support_month_filtering(): void
+    {
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'email_verified_at' => now(),
+        ]);
+
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Rocky',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-11-12',
+            'category' => 'vaccination',
+            'vaccine_name' => 'November Rabies Boost',
+            'is_external' => true,
+            'clinic_name' => 'CDO Vet Clinic',
+            'verification_status' => 'pending',
+            'created_by' => $adopter->id,
+        ]);
+
+        \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-12-04',
+            'category' => 'vaccination',
+            'vaccine_name' => 'December 5-in-1 Boost',
+            'is_external' => true,
+            'clinic_name' => 'CDO Vet Clinic',
+            'verification_status' => 'pending',
+            'created_by' => $adopter->id,
+        ]);
+
+        $vetNov = $this->actingAs($staff)->get('/health-welfare-updates?tab=vet_proofs&month=2026-11');
+        $vetNov->assertStatus(200);
+        $vetNov->assertSeeText('November Rabies Boost');
+        $vetNov->assertDontSeeText('December 5-in-1 Boost');
+
+        PetHealthUpdate::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/rocky_nov_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'November memorial story.',
+            'check_in_date' => '2026-11-20',
+            'status' => 'memorial_recorded',
+            'review_decision' => 'pending',
+        ]);
+
+        PetHealthUpdate::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/rocky_dec_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'December memorial story.',
+            'check_in_date' => '2026-12-02',
+            'status' => 'memorial_recorded',
+            'review_decision' => 'pending',
+        ]);
+
+        $dedicationNov = $this->actingAs($staff)->get('/health-welfare-updates?tab=pet_dedications&month=2026-11');
+        $dedicationNov->assertStatus(200);
+        $dedicationNov->assertSeeText('November memorial story.');
+        $dedicationNov->assertDontSeeText('December memorial story.');
+    }
 }

@@ -348,6 +348,17 @@
                 <button type="button" @click="$el.parentElement.remove()" class="text-emerald-500 hover:text-emerald-700 text-lg leading-none cursor-pointer">&times;</button>
             </div>
         @endif
+        @if(session('warning'))
+            <div class="px-4 py-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 rounded-2xl flex items-center justify-between shadow-xs">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-300 flex-shrink-0 font-bold">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.5 13A1 1 0 003.65 18h16.7a1 1 0 00.86-1.5l-7.5-13a1 1 0 00-1.72 0z"/></svg>
+                    </div>
+                    <span class="text-xs sm:text-sm font-semibold">{{ session('warning') }}</span>
+                </div>
+                <button type="button" @click="$el.parentElement.remove()" class="text-amber-500 hover:text-amber-700 text-lg leading-none cursor-pointer">&times;</button>
+            </div>
+        @endif
 
         {{-- Page Header --}}
         <div class="flex items-center gap-3 flex-wrap">
@@ -399,7 +410,7 @@
                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-[#199CA4] text-white shadow-2xs' : 'bg-white dark:bg-[#12141C] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08]' }}">
                 <svg class="w-3.5 h-3.5 {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 <span>Monthly Pet Updates</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300' }}">{{ $totalReports }}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ ($tab ?? 'monthly_updates') === 'monthly_updates' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-300' }}">{{ $allTimeReportsCount ?? $totalReports }}</span>
             </a>
 
             <a href="{{ route($reportBaseRoute, ['tab' => 'vet_proofs']) }}" 
@@ -454,12 +465,19 @@
                 </a>
             </div>
 
-            {{-- Search Input --}}
-            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto">
+            {{-- Search & Month Filter --}}
+            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto flex-wrap sm:flex-nowrap">
                 <input type="hidden" name="tab" value="vet_proofs">
                 @if(($vetStatus ?? 'all') !== 'all')
                     <input type="hidden" name="vet_status" value="{{ $vetStatus }}">
                 @endif
+                <select name="month" onchange="this.form.submit()" aria-label="Filter vaccination updates by month"
+                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                    @endforeach
+                </select>
                 <div class="relative flex-1 md:w-80">
                     <input type="text" 
                            name="search" 
@@ -784,12 +802,19 @@
                 </a>
             </div>
 
-            {{-- Search Input --}}
-            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto">
+            {{-- Search & Month Filter --}}
+            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto flex-wrap sm:flex-nowrap">
                 <input type="hidden" name="tab" value="pet_dedications">
                 @if(($dedicationFilter ?? 'all') !== 'all')
                     <input type="hidden" name="dedication_filter" value="{{ $dedicationFilter }}">
                 @endif
+                <select name="month" onchange="this.form.submit()" aria-label="Filter pet dedications by month"
+                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                    @endforeach
+                </select>
                 <div class="relative flex-1 md:w-80">
                     <input type="text" 
                            name="search" 
@@ -1197,36 +1222,52 @@
 
     {{-- Search & Filter Toolbar for Monthly Updates --}}
     <div class="bg-white dark:bg-[#12141C] p-3 sm:p-4 rounded-2xl sm:rounded-3xl shadow-xs border border-slate-200/80 dark:border-white/[0.07]">
-        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {{-- Quick Filter Pills --}}
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'page'), ['tab' => 'monthly_updates', 'status' => 'all'])) }}"
-                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ ($status ?? 'all') === 'all' ? 'bg-[#199CA4] text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.1]' }}">
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'submission', 'page'), ['tab' => 'monthly_updates', 'month' => $selectedMonth ?? 'all', 'status' => 'all', 'submission' => 'all'])) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap {{ (($status ?? 'all') === 'all' && ($submission ?? 'all') === 'all') ? 'bg-[#199CA4] text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.1]' }}">
                     Total Updates ({{ $totalReports }})
                 </a>
-                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'page'), ['tab' => 'monthly_updates', 'status' => 'healthy'])) }}"
-                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 {{ ($status ?? '') === 'healthy' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40' }}">
+                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'submission', 'page'), ['tab' => 'monthly_updates', 'month' => $selectedMonth ?? 'all', 'status' => 'healthy', 'submission' => 'submitted'])) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 {{ (($status ?? '') === 'healthy' && ($submission ?? 'all') !== 'missing') ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40' }}">
                     <span>Healthy & Active ({{ $healthyReports }})</span>
                 </a>
-                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'page'), ['tab' => 'monthly_updates', 'status' => 'minor_issue'])) }}"
-                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 {{ in_array(($status ?? ''), ['minor_issue', 'under_treatment']) ? 'bg-amber-500 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40' }}">
+                <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'submission', 'page'), ['tab' => 'monthly_updates', 'month' => $selectedMonth ?? 'all', 'status' => 'minor_issue', 'submission' => 'submitted'])) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 {{ (in_array(($status ?? ''), ['minor_issue', 'under_treatment']) && ($submission ?? 'all') !== 'missing') ? 'bg-amber-500 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40' }}">
                     @if(($attentionReports ?? 0) > 0)
                         <span class="w-2 h-2 rounded-full {{ in_array(($status ?? ''), ['minor_issue', 'under_treatment']) ? 'bg-white' : 'bg-amber-500 animate-pulse' }}"></span>
                     @endif
                     <span>Needs Attention ({{ $attentionReports }})</span>
                 </a>
+                @if(($selectedMonth ?? 'all') !== 'all')
+                    <a href="{{ route($reportBaseRoute, array_merge(request()->except('status', 'submission', 'page'), ['tab' => 'monthly_updates', 'month' => $selectedMonth, 'status' => 'all', 'submission' => 'missing'])) }}"
+                       class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 {{ ($submission ?? 'all') === 'missing' ? 'bg-slate-800 dark:bg-white/[0.16] text-white shadow-xs' : 'bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.1]' }}">
+                        <span>Did Not Submit ({{ $missingMonthlyCount ?? 0 }})</span>
+                    </a>
+                @endif
             </div>
 
-            {{-- Search Input --}}
-            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full md:w-auto">
+            {{-- Month Picker & Search Input --}}
+            <form method="GET" action="{{ route($reportBaseRoute) }}" class="flex items-center gap-2 w-full lg:w-auto flex-wrap sm:flex-nowrap">
                 <input type="hidden" name="tab" value="monthly_updates">
                 @if(($status ?? 'all') !== 'all')
                     <input type="hidden" name="status" value="{{ $status }}">
                 @endif
+                @if(($submission ?? 'all') !== 'all')
+                    <input type="hidden" name="submission" value="{{ $submission }}">
+                @endif
                 @if(($species ?? 'all') !== 'all')
                     <input type="hidden" name="species" value="{{ $species }}">
                 @endif
-                <div class="relative flex-1 md:w-80">
+                <select name="month" onchange="this.form.submit()" aria-label="Filter monthly updates by month"
+                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                    @endforeach
+                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                </select>
+                <div class="relative flex-1 sm:w-64 md:w-72">
                     <input type="text" 
                            name="search" 
                            value="{{ $search }}"
@@ -1236,7 +1277,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                     @if(!empty($search))
-                        <a href="{{ route($reportBaseRoute, ['tab' => 'monthly_updates', 'status' => $status]) }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold" title="Clear search">
+                        <a href="{{ route($reportBaseRoute, ['tab' => 'monthly_updates', 'month' => $selectedMonth ?? 'all', 'status' => $status, 'submission' => $submission ?? 'all']) }}" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold" title="Clear search">
                             &times;
                         </a>
                     @endif
@@ -1247,6 +1288,15 @@
             </form>
         </div>
     </div>
+
+    @if(($submission ?? 'all') !== 'missing')
+        @if(($selectedMonth ?? 'all') !== 'all')
+            <div class="flex items-center justify-between gap-2 px-1">
+                <h2 class="text-sm font-extrabold text-slate-800 dark:text-white tracking-tight">
+                    Submitted for {{ $selectedMonthLabel }} ({{ $totalReports }})
+                </h2>
+            </div>
+        @endif
 
     {{-- Monthly Updates Grid (Compact dashboard grid matching Vaccination updates) --}}
     @php
@@ -1520,17 +1570,21 @@
                 @endforeach
             </div>
         @empty
-            <div class="col-span-full py-16 text-center bg-white dark:bg-[#12141C] rounded-3xl border border-slate-200/80 dark:border-white/[0.07] p-8">
-                <div class="w-14 h-14 rounded-2xl bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] flex items-center justify-center mx-auto mb-3">
-                    <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <div class="col-span-full py-12 text-center bg-white dark:bg-[#12141C] rounded-3xl border border-slate-200/80 dark:border-white/[0.07] p-8">
+                <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/[0.06] text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
                 <h3 class="text-base font-extrabold text-slate-800 dark:text-white">No Monthly Updates Found</h3>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
-                    No monthly pet health updates matched your criteria. When adopters submit check-in reports via the mobile app, they will appear here.
+                    @if(($selectedMonth ?? 'all') !== 'all')
+                        No monthly pet health updates were submitted for {{ $selectedMonthLabel }} matching your criteria.
+                    @else
+                        No monthly pet health updates matched your criteria.
+                    @endif
                 </p>
                 @if(!empty($search) || ($status ?? 'all') !== 'all' || ($period ?? 'all') !== 'all' || ($species ?? 'all') !== 'all')
                     <div class="mt-4">
-                        <a href="{{ route($reportBaseRoute) }}" class="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+                        <a href="{{ route($reportBaseRoute, ['tab' => 'monthly_updates', 'month' => $selectedMonth ?? 'all']) }}" class="inline-flex items-center px-4 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
                             Clear Filters & Search
                         </a>
                     </div>
@@ -1543,6 +1597,106 @@
     @if($reports->hasPages())
         <div class="p-4 bg-white dark:bg-[#12141C] rounded-2xl border border-slate-200/80 dark:border-white/[0.07] shadow-xs">
             {{ $reports->links() }}
+        </div>
+    @endif
+    @endif
+
+    {{-- Did Not Submit Section (Separated by Month, with Reminder Triggers) --}}
+    @if(($selectedMonth ?? 'all') !== 'all' && (($submission ?? 'all') === 'missing' || (($submission ?? 'all') === 'all' && ($status ?? 'all') === 'all')))
+        <div class="bg-white dark:bg-[#12141C] rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/[0.07] shadow-xs overflow-hidden">
+            <div class="px-4 py-3.5 sm:px-5 border-b border-slate-100 dark:border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-50/60 dark:bg-white/[0.02]">
+                <div>
+                    <h2 class="text-sm font-extrabold text-slate-800 dark:text-white tracking-tight">
+                        Did Not Submit for {{ $selectedMonthLabel }} ({{ $missingMonthlyCount ?? 0 }})
+                    </h2>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Active finalized adoptions from {{ $selectedMonthLabel }} or earlier with no monthly check-in recorded in {{ $selectedMonthLabel }}.
+                    </p>
+                </div>
+                @if(($missingMonthlyCount ?? 0) > 0)
+                    <form method="POST" action="{{ route('health-welfare-updates.send-monthly-reminder') }}">
+                        @csrf
+                        <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                        <input type="hidden" name="send_all" value="1">
+                        <button type="submit"
+                                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl bg-[#199CA4] hover:bg-[#13787F] text-white text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                            <span>Notify All Needed ({{ $missingMonthlyCount }})</span>
+                        </button>
+                    </form>
+                @endif
+            </div>
+
+            @if(($missingSubmissions ?? collect())->isNotEmpty())
+                <div class="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                    @foreach($missingSubmissions as $item)
+                        @php
+                            $mPetName = $item->pet->name ?: ('Pet no. ' . $item->pet->id);
+                            $mPetType = trim(ucfirst((string) $item->pet->type) . (!empty($item->pet->breed) ? ' - ' . $item->pet->breed : ''));
+                        @endphp
+                        <div class="px-4 py-3 sm:px-5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition-colors">
+                            <div class="min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">{{ $item->adopter_name }}</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-[10px] font-bold text-slate-600 dark:text-slate-300">{{ $item->adopter_code }}</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                        {{ $item->adopter_email ?: 'No email' }}
+                                        @if(!empty($item->adopter_phone))
+                                            &bull; {{ $item->adopter_phone }}
+                                        @endif
+                                    </p>
+                                </div>
+
+                                <div class="min-w-0">
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                                        {{ $mPetName }}
+                                    </p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                        {{ $mPetType }}
+                                        @if($item->adopted_at)
+                                            &bull; Adopted {{ $item->adopted_at->format('M d, Y') }}
+                                        @endif
+                                    </p>
+                                </div>
+
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                        @if($item->last_update)
+                                            Last check-in: <span class="font-semibold text-slate-700 dark:text-slate-300">{{ $item->last_update->check_in_date ? $item->last_update->check_in_date->format('M d, Y') : $item->last_update->created_at->format('M d, Y') }}</span>
+                                        @else
+                                            <span class="text-slate-400 dark:text-slate-500 italic">No monthly updates yet</span>
+                                        @endif
+                                    </p>
+                                    @if(!empty($item->reminder_sent_at))
+                                        <p class="text-[10px] font-semibold text-[#199CA4] dark:text-[#41C1CB] mt-0.5">
+                                            Notified {{ $item->reminder_sent_at }}
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <form method="POST" action="{{ route('health-welfare-updates.send-monthly-reminder') }}">
+                                    @csrf
+                                    <input type="hidden" name="month" value="{{ $selectedMonth }}">
+                                    <input type="hidden" name="application_id" value="{{ $item->application->id }}">
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#199CA4]/50 hover:text-[#199CA4] dark:hover:text-[#41C1CB] whitespace-nowrap transition shadow-2xs cursor-pointer">
+                                        <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                                        <span>{{ !empty($item->reminder_sent_at) ? 'Resend Reminder' : 'Send Reminder' }}</span>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="px-5 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    All eligible adopters have submitted a monthly update for {{ $selectedMonthLabel }}.
+                </div>
+            @endif
         </div>
     @endif
 @endif

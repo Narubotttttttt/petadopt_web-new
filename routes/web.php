@@ -138,6 +138,7 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
     // Health & Welfare Updates (Dedicated Post-Adoption Monitoring for Admin & Staff)
     Route::get('/health-welfare-updates', [\App\Http\Controllers\HealthWelfareUpdateController::class, 'index'])->name('health-welfare-updates.index');
     Route::post('/health-welfare-updates/mark-viewed', [\App\Http\Controllers\HealthWelfareUpdateController::class, 'markViewed'])->name('health-welfare-updates.mark-viewed');
+    Route::post('/health-welfare-updates/send-monthly-reminder', [\App\Http\Controllers\HealthWelfareUpdateController::class, 'sendMonthlyReminder'])->name('health-welfare-updates.send-monthly-reminder');
     Route::patch('/health-welfare-updates/{id}/review', [\App\Http\Controllers\HealthWelfareUpdateController::class, 'reviewDeceasedReport'])->name('health-welfare-updates.review');
 
     // Backward-compatibility alias routes for adopters/reports
