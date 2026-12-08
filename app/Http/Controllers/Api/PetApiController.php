@@ -16,7 +16,7 @@ class PetApiController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $query = Pet::with(['temperamentTags', 'medicalLogs'])->where('status', 'available');
+        $query = Pet::with(['temperamentTags', 'medicalLogs', 'adoptionApplications' => fn($q) => $q->select('id', 'pet_id', 'status')])->where('status', 'available');
 
         $typeParam = $request->input('type');
         if (is_string($typeParam) && $typeParam !== '' && strtolower($typeParam) !== 'all') {
@@ -86,7 +86,7 @@ class PetApiController extends Controller
             ], 404);
         }
 
-        $pet = Pet::with(['temperamentTags', 'medicalLogs'])->find((int) $id);
+        $pet = Pet::with(['temperamentTags', 'medicalLogs', 'adoptionApplications' => fn($q) => $q->select('id', 'pet_id', 'status')])->find((int) $id);
 
         if (! $pet) {
             return response()->json([
@@ -124,7 +124,7 @@ class PetApiController extends Controller
 
         $data = [
             'id'                 => $pet->id,
-            'name'               => $pet->name ?: ('Pet no. ' . $pet->id),
+            'name'               => $pet->display_name,
             'type'               => $pet->type ? ucfirst($pet->type) : null,
             'breed'              => $pet->breed ?: null,
             'color'              => $pet->color ?: null,

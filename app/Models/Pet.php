@@ -86,6 +86,29 @@ class Pet extends Model
         return $this->photo_url;
     }
 
+    public function getIsReclaimedInCareAttribute(): bool
+    {
+        if (! in_array($this->status, ['in_shelter', 'available'], true)) {
+            return false;
+        }
+
+        if ($this->relationLoaded('adoptionApplications')) {
+            return $this->adoptionApplications->contains('status', 'returned');
+        }
+
+        return $this->adoptionApplications()->where('status', 'returned')->exists();
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        $code = 'Pet no. ' . $this->id;
+        if (empty($this->name) || $this->is_reclaimed_in_care) {
+            return $code;
+        }
+
+        return $this->name;
+    }
+
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by_user_id');

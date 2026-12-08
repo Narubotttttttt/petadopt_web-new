@@ -215,8 +215,13 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-1.5 truncate">
                                         <h3 class="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                                            {{ $pet->name ?: ('Pet no. ' . $pet->id) }}
+                                            {{ $pet->display_name }}
                                         </h3>
+                                        @if($pet->status === 'available' && $pet->display_name !== ('Pet no. ' . $pet->id))
+                                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] shrink-0">
+                                                Pet no. {{ $pet->id }}
+                                            </span>
+                                        @endif
                                         @if($isNewlyAdded)
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#199CA4] text-white shrink-0 tracking-wide uppercase shadow-2xs">
                                                 Just Added
@@ -270,7 +275,7 @@
                                         @click="window.dispatchEvent(new CustomEvent('open-readiness-modal', {
                                             detail: {
                                                 id: {{ $pet->id }},
-                                                name: '{{ addslashes($pet->name ?: ('Pet no. ' . $pet->id)) }}',
+                                                name: '{{ addslashes($pet->display_name) }}',
                                                 type: '{{ $pet->type }}',
                                                 action: '{{ route('pets.mark-available', $pet) }}',
                                                 hasVaccine: {{ $latestVaccine ? 'true' : 'false' }},
@@ -294,7 +299,7 @@
                                 @if(Auth::user()?->role === 'admin')
                                     <button 
                                         type="button" 
-                                        data-title='Delete "<strong>{{ $pet->name ?: ('Pet no. ' . $pet->id) }}</strong>"?'
+                                        data-title='Delete "<strong>{{ $pet->display_name }}</strong>"?'
                                         data-message="This action cannot be undone."
                                         data-action="{{ route('pets.destroy', $pet) }}"
                                         data-confirm-text="Delete"
@@ -362,7 +367,12 @@
                                         </div>
                                         <div>
                                             <div class="flex items-center gap-1.5">
-                                                <p class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">{{ $pet->name ?: ('Pet no. ' . $pet->id) }}</p>
+                                                <p class="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white">{{ $pet->display_name }}</p>
+                                                @if($pet->status === 'available' && $pet->display_name !== ('Pet no. ' . $pet->id))
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold bg-[#199CA4]/10 dark:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] shrink-0">
+                                                        Pet no. {{ $pet->id }}
+                                                    </span>
+                                                @endif
                                                 @if($isNewlyAdded)
                                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#199CA4] text-white shrink-0 tracking-wide uppercase shadow-2xs">
                                                         Just Added
@@ -429,7 +439,7 @@
                                                     @click="window.dispatchEvent(new CustomEvent('open-readiness-modal', {
                                                         detail: {
                                                             id: {{ $pet->id }},
-                                                            name: '{{ addslashes($pet->name ?: ('Pet no. ' . $pet->id)) }}',
+                                                            name: '{{ addslashes($pet->display_name) }}',
                                                             type: '{{ $pet->type }}',
                                                             action: '{{ route('pets.mark-available', $pet) }}',
                                                             hasVaccine: {{ $latestVaccine ? 'true' : 'false' }},
@@ -450,7 +460,7 @@
                                             @if(Auth::user()?->role === 'admin')
                                                 <button 
                                                     type="button" 
-                                                    data-title='Delete "<strong>{{ $pet->name ?: ('Pet no. ' . $pet->id) }}</strong>"?'
+                                                    data-title='Delete "<strong>{{ $pet->display_name }}</strong>"?'
                                                     data-message="This action cannot be undone."
                                                     data-action="{{ route('pets.destroy', $pet) }}"
                                                     data-confirm-text="Delete"

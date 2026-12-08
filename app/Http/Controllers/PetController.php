@@ -140,6 +140,7 @@ class PetController extends Controller
         $pets = $query->with([
             'temperamentTags',
             'medicalLogs' => fn($q) => $q->latest('date'),
+            'adoptionApplications' => fn($q) => $q->select('id', 'pet_id', 'status'),
         ])->latest('created_at')->paginate(10)->withQueryString();
 
         return view('pets.index', [
@@ -597,7 +598,7 @@ class PetController extends Controller
             }
         });
 
-        $petIdentifier = $pet->name ?: ('Pet no. ' . $pet->id);
+        $petIdentifier = $pet->display_name;
         return redirect()->back()->with('success', "{$petIdentifier} is now Ready for Adoption and discoverable on Petfinder.");
     }
 
