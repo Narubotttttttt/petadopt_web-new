@@ -43,6 +43,7 @@
              verifyVeterinarian: '',
              verifyProofPhotoUrl: '',
              verifyNextDueDate: '',
+             selectedDueMonths: null,
              verifyActionUrl: '',
              verifyStatus: '',
              showRejectInput: false,
@@ -168,6 +169,7 @@
                  this.verifyStatus = log.verification_status || 'pending';
                  this.showRejectInput = false;
                  this.rejectionReason = '';
+                 this.selectedDueMonths = null;
                  this.imgRotation = 0;
                  this.imgZoom = 1;
                  this.imgPanX = 0;
@@ -210,6 +212,7 @@
 
              setDueMonths(months) {
                  this.verifyNextDueDate = this.calcDueDateMonths(months, this.verifyDate);
+                 this.selectedDueMonths = months;
              },
 
              rotateImage() {
@@ -2109,32 +2112,27 @@
 
                                     <input type="date" 
                                            x-model="verifyNextDueDate" 
+                                           @input="selectedDueMonths = null"
                                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141C] text-xs sm:text-sm font-bold text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#199CA4]/20 focus:border-[#199CA4] shadow-2xs">
 
                                     {{-- Preset Interval Quick Chips --}}
                                     <div>
                                         <span class="text-[10px] font-bold text-slate-400 block mb-1.5 uppercase tracking-wider">Quick Intervals:</span>
                                         <div class="grid grid-cols-4 gap-1.5">
-                                            <button type="button" 
-                                                    @click="setDueMonths(1)" 
-                                                    class="px-2 py-1.5 rounded-lg text-[10px] font-extrabold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161824] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 transition cursor-pointer">
-                                                +1M (Puppy)
-                                            </button>
-                                            <button type="button" 
-                                                    @click="setDueMonths(3)" 
-                                                    class="px-2 py-1.5 rounded-lg text-[10px] font-extrabold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161824] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 transition cursor-pointer">
-                                                +3M (Deworm)
-                                            </button>
-                                            <button type="button" 
-                                                    @click="setDueMonths(6)" 
-                                                    class="px-2 py-1.5 rounded-lg text-[10px] font-extrabold border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161824] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 transition cursor-pointer">
-                                                +6M
-                                            </button>
-                                            <button type="button" 
-                                                    @click="setDueMonths(12)" 
-                                                    class="px-2 py-1.5 rounded-lg text-[10px] font-extrabold border border-[#199CA4]/40 bg-[#199CA4]/10 hover:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] transition cursor-pointer">
-                                                +1Y (Annual)
-                                            </button>
+                                            <template x-for="chip in [
+                                                { months: 1, label: '+1M (Puppy)' },
+                                                { months: 3, label: '+3M (Deworm)' },
+                                                { months: 6, label: '+6M' },
+                                                { months: 12, label: '+1Y (Annual)' }
+                                            ]" :key="chip.months">
+                                                <button type="button"
+                                                        @click="setDueMonths(chip.months)"
+                                                        :class="selectedDueMonths === chip.months
+                                                            ? 'border-[#199CA4] bg-[#199CA4]/15 hover:bg-[#199CA4]/20 text-[#199CA4] dark:text-[#41C1CB] ring-1 ring-[#199CA4]/40'
+                                                            : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#161824] hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200'"
+                                                        class="px-2 py-1.5 rounded-lg text-[10px] font-extrabold border transition cursor-pointer"
+                                                        x-text="chip.label"></button>
+                                            </template>
                                         </div>
                                     </div>
                                     <p class="text-[10px] text-slate-500 dark:text-slate-400 leading-tight">
