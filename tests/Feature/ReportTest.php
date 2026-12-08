@@ -222,4 +222,57 @@ class ReportTest extends TestCase
         $this->assertStringNotContainsString('badge-deceased', $viewHtml);
         $this->assertStringNotContainsString('badge-neutral', $viewHtml);
     }
+
+    public function test_dashboard_and_overview_exclude_unfinalized_approved_handovers(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'email_verified_at' => now(),
+        ]);
+
+        $petScheduled = Pet::create(['name' => 'Lunatic', 'type' => 'dog', 'status' => 'pending']);
+        $petFinalized = Pet::create(['name' => 'King', 'type' => 'dog', 'status' => 'adopted']);
+
+        // Approved/scheduled handover NOT yet finalized (documents_verified_at is null)
+        AdoptionApplication::create([
+            'pet_id' => $petScheduled->id,
+            'applicant_name' => 'Joanna Scheduled',
+            'applicant_email' => 'joanna@example.com',
+            'applicant_phone' => '09170001111',
+            'status' => 'approved',
+            'approved_at' => now(),
+            'documents_verified_at' => null,
+        ]);
+
+        // Dashboard should show 0 finalized adoptions and 0 in selected year
+        $dashBefore = $this->actingAs($admin)->get(route('dashboard'));
+        $dashBefore->assertStatus(200);
+        $dashBefore->assertViewHas('totalAdoptions', 0);
+        $dashBefore->assertViewHas('totalYearAdoptions', 0);
+
+        // Finalized handover (documents_verified_at set)
+        AdoptionApplication::create([
+            'pet_id' => $petFinalized->id,
+            'applicant_name' => 'Mayang Finalized',
+            'applicant_email' => 'mayang@example.com',
+            'applicant_phone' => '09170002222',
+            'status' => 'approved',
+            'approved_at' => now(),
+            'documents_verified_at' => now(),
+        ]);
+
+        $dashAfter = $this->actingAs($admin)->get(route('dashboard'));
+        $dashAfter->assertStatus(200);
+        $dashAfter->assertViewHas('totalAdoptions', 1);
+        $dashAfter->assertViewHas('totalYearAdoptions', 1);
+
+        $adopters = $this->actingAs($admin)->get(route('adopters.index'));
+        $adopters->assertStatus(200);
+        $adopters->assertViewHas('totalApprovedApplications', 1);
+
+        $overview = $this->actingAs($admin)->get(route('reports.index', ['type' => 'overview']));
+        $overview->assertStatus(200);
+        $stats = $overview->viewData('stats');
+        $this->assertSame(1, $stats['approvedAdoptions']);
+    }
 }

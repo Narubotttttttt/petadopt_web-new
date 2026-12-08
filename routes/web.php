@@ -56,12 +56,13 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
         $selectedYear = (int) $request->query('year', now()->year);
 
         $isSqlite = DB::getDriverName() === 'sqlite';
-        $monthAdoption = $isSqlite ? "CAST(strftime('%m', COALESCE(approved_at, updated_at)) AS INTEGER)" : 'MONTH(COALESCE(approved_at, updated_at))';
-        $yearAdoption  = $isSqlite ? "CAST(strftime('%Y', COALESCE(approved_at, updated_at)) AS INTEGER)" : 'YEAR(COALESCE(approved_at, updated_at))';
+        $monthAdoption = $isSqlite ? "CAST(strftime('%m', COALESCE(documents_verified_at, approved_at, updated_at)) AS INTEGER)" : 'MONTH(COALESCE(documents_verified_at, approved_at, updated_at))';
+        $yearAdoption  = $isSqlite ? "CAST(strftime('%Y', COALESCE(documents_verified_at, approved_at, updated_at)) AS INTEGER)" : 'YEAR(COALESCE(documents_verified_at, approved_at, updated_at))';
 
-        // Adoption Trends
+        // Adoption Trends (Finalized handovers only)
         $adoptionTrends = AdoptionApplication::selectRaw("{$monthAdoption} as month, COUNT(*) as total")
             ->where('status', 'approved')
+            ->whereNotNull('documents_verified_at')
             ->whereRaw("{$yearAdoption} = ?", [$selectedYear])
             ->groupBy('month')
             ->pluck('total', 'month');
@@ -76,6 +77,7 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
 
         // Available years for dropdown
         $adoptionYears = AdoptionApplication::where('status', 'approved')
+            ->whereNotNull('documents_verified_at')
             ->selectRaw("DISTINCT {$yearAdoption} as yr")
             ->pluck('yr')
             ->map(fn($y) => (int)$y)
@@ -93,7 +95,7 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
         return view('dashboard', [
             'totalPets'              => Pet::where('status', '!=', 'adopted')->count(),
             'totalUsers'             => User::whereIn('role', ['admin', 'staff'])->count(),
-            'totalAdoptions'         => AdoptionApplication::where('status', 'approved')->count(),
+            'totalAdoptions'         => AdoptionApplication::where('status', 'approved')->whereNotNull('documents_verified_at')->count(),
             'latestPet'              => Pet::latest('created_at')->first(),
             'recentApplications'     => AdoptionApplication::with(['pet', 'user.adoptersProfile'])->latest('created_at')->take(10)->get(),
             'chartMonths'            => $chartMonths,

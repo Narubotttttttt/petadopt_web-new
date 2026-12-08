@@ -218,7 +218,7 @@ class AdopterProfileController extends Controller
         $inactiveCount = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'inactive')->count();
         $blacklistedCount = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'blacklisted')->count();
         $restrictedCount = $blacklistedCount;
-        $totalApprovedApplications = AdoptionApplication::where('status', 'approved')->count();
+        $totalApprovedApplications = AdoptionApplication::where('status', 'approved')->whereNotNull('documents_verified_at')->count();
 
         $totalMonthlyReports = PetHealthUpdate::where('health_status', '!=', 'deceased')->count();
         $totalVetLogsCount = MedicalLog::where('is_external', true)->count();

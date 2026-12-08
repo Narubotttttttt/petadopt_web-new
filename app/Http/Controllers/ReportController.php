@@ -275,8 +275,9 @@ class ReportController extends Controller
                     ? round($allCurrentPets->avg('days_in_shelter'))
                     : 0;
 
-                // Adoptions in Period
+                // Adoptions in Period (finalized handovers only)
                 $totalAdoptions       = AdoptionApplication::where('status', 'approved')
+                    ->whereNotNull('documents_verified_at')
                     ->where(function ($q) use ($startDate, $endDate) {
                         $q->whereBetween('approved_at', [$startDate, $endDate])
                           ->orWhere(function ($sub) use ($startDate, $endDate) {
