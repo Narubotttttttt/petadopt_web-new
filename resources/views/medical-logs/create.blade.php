@@ -228,6 +228,9 @@
 
                     <input type="hidden" name="pet_id" :value="selectedPetId" required>
                     <input type="hidden" name="category" :value="category">
+                    @if(old('redirect_to', request('redirect_to')))
+                        <input type="hidden" name="redirect_to" value="{{ old('redirect_to', request('redirect_to')) }}">
+                    @endif
 
                     {{-- 1. Patient Selection --}}
                     <div class="space-y-2">

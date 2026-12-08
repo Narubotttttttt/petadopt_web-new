@@ -191,8 +191,9 @@ class MedicalLogController extends Controller
             $petName = $log->pet->name ?? ('Pet no. ' . $log->pet_id);
             session()->flash('success', "Medical log entry {$actionVerb} for {$petName}.");
 
-            if ($request->filled('redirect_to')) {
-                return redirect($request->input('redirect_to'));
+            $redirectTo = $request->input('redirect_to');
+            if (is_string($redirectTo) && str_starts_with($redirectTo, '/') && ! str_starts_with($redirectTo, '//')) {
+                return redirect($redirectTo);
             }
 
             return redirect()->route('medical-logs.index');

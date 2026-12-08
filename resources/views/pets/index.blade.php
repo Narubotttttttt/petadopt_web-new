@@ -280,8 +280,14 @@
                                                 action: '{{ route('pets.mark-available', $pet) }}',
                                                 hasVaccine: {{ $latestVaccine ? 'true' : 'false' }},
                                                 vaccineName: '{{ addslashes($latestVaccine?->vaccine_name ?? '') }}',
+                                                vaccineDate: '{{ $latestVaccine?->date ? $latestVaccine->date->format('M d, Y') : '' }}',
+                                                vaccineNextDue: '{{ $latestVaccine?->next_due_date ? $latestVaccine->next_due_date->format('M d, Y') : '' }}',
+                                                vaccineOverdue: {{ ($latestVaccine && $latestVaccine->next_due_date && $latestVaccine->next_due_date->isPast()) ? 'true' : 'false' }},
                                                 hasDeworming: {{ $latestDeworming ? 'true' : 'false' }},
                                                 dewormingName: '{{ addslashes($latestDeworming?->vaccine_name ?? '') }}',
+                                                dewormingDate: '{{ $latestDeworming?->date ? $latestDeworming->date->format('M d, Y') : '' }}',
+                                                dewormingNextDue: '{{ $latestDeworming?->next_due_date ? $latestDeworming->next_due_date->format('M d, Y') : '' }}',
+                                                dewormingOverdue: {{ ($latestDeworming && $latestDeworming->next_due_date && $latestDeworming->next_due_date->isPast()) ? 'true' : 'false' }},
                                                 selectedTags: {{ json_encode($pet->temperamentTags->pluck('id')->toArray()) }}
                                             }
                                         }))"
@@ -444,8 +450,14 @@
                                                             action: '{{ route('pets.mark-available', $pet) }}',
                                                             hasVaccine: {{ $latestVaccine ? 'true' : 'false' }},
                                                             vaccineName: '{{ addslashes($latestVaccine?->vaccine_name ?? '') }}',
+                                                            vaccineDate: '{{ $latestVaccine?->date ? $latestVaccine->date->format('M d, Y') : '' }}',
+                                                            vaccineNextDue: '{{ $latestVaccine?->next_due_date ? $latestVaccine->next_due_date->format('M d, Y') : '' }}',
+                                                            vaccineOverdue: {{ ($latestVaccine && $latestVaccine->next_due_date && $latestVaccine->next_due_date->isPast()) ? 'true' : 'false' }},
                                                             hasDeworming: {{ $latestDeworming ? 'true' : 'false' }},
                                                             dewormingName: '{{ addslashes($latestDeworming?->vaccine_name ?? '') }}',
+                                                            dewormingDate: '{{ $latestDeworming?->date ? $latestDeworming->date->format('M d, Y') : '' }}',
+                                                            dewormingNextDue: '{{ $latestDeworming?->next_due_date ? $latestDeworming->next_due_date->format('M d, Y') : '' }}',
+                                                            dewormingOverdue: {{ ($latestDeworming && $latestDeworming->next_due_date && $latestDeworming->next_due_date->isPast()) ? 'true' : 'false' }},
                                                             selectedTags: {{ json_encode($pet->temperamentTags->pluck('id')->toArray()) }}
                                                         }
                                                     }))"
