@@ -487,7 +487,7 @@ class AdoptionApplicationController extends Controller
         } elseif ($kaponDecision === 'schedule_now' && $request->filled('kapon_scheduled_date')) {
             $kaponStatus = 'scheduled';
             $kaponScheduledDate = $request->kapon_scheduled_date;
-            $kaponVenue = $request->kapon_venue ?: 'CAWS Shelter Clinic';
+            $kaponVenue = $request->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)';
             $kaponInstructions = $request->kapon_instructions ?: 'Strictly fast pet: no food or water 8-10 hours prior to surgery.';
         } elseif ($application->kapon_status && in_array($application->kapon_status, ['scheduled', 'completed', 'not_required'])) {
             $kaponStatus = $application->kapon_status;
@@ -768,7 +768,7 @@ class AdoptionApplicationController extends Controller
             $application->update([
                 'kapon_status'         => 'scheduled',
                 'kapon_scheduled_date' => $validated['kapon_scheduled_date'],
-                'kapon_venue'          => $validated['kapon_venue'] ?: 'CAWS Shelter Clinic',
+                'kapon_venue'          => $validated['kapon_venue'] ?: 'Limketkai Mall (CAWS Kapon Event)',
                 'kapon_instructions'   => $validated['kapon_instructions'] ?: 'Strictly fast pet: no food or water 8-10 hours prior to surgery.',
             ]);
 
@@ -812,7 +812,7 @@ class AdoptionApplicationController extends Controller
                     'category'            => 'surgery',
                     'vaccine_name'        => 'Spay / Neuter (Kapon)',
                     'administered_by'     => $vetName,
-                    'clinic_name'         => $application->kapon_venue ?: 'CAWS Shelter Clinic',
+                    'clinic_name'         => $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)',
                     'is_external'         => false,
                     'verification_status' => 'verified',
                     'verified_by'         => $user->id,

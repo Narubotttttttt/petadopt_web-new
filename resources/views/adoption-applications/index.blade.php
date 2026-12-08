@@ -25,7 +25,7 @@
                 kaponPetName: '',
                 kaponApplicantName: '',
                 kaponScheduledDate: '',
-                kaponVenue: 'CAWS Shelter Clinic',
+                kaponVenue: 'Limketkai Mall (CAWS Kapon Event)',
                 kaponInstructions: 'Strictly fast pet: no food or water 8-10 hours prior to surgery.',
 
                 openKaponModal(appId, petName, applicantName, schedDate = '', venue = '', instructions = '') {
@@ -33,7 +33,7 @@
                     this.kaponPetName = petName;
                     this.kaponApplicantName = applicantName;
                     this.kaponScheduledDate = schedDate || '';
-                    this.kaponVenue = venue || 'CAWS Shelter Clinic';
+                    this.kaponVenue = venue || 'Limketkai Mall (CAWS Kapon Event)';
                     this.kaponInstructions = instructions || 'Strictly fast pet: no food or water 8-10 hours prior to surgery.';
                     this.showKaponModal = true;
                 },
@@ -677,8 +677,8 @@
                                         </span>
                                     </div>
                                     <div class="flex items-center justify-between">
-                                        <span class="text-slate-400 dark:text-slate-500 font-medium">Clinic</span>
-                                        <span class="font-medium text-slate-700 dark:text-slate-300">{{ $application->kapon_venue ?: 'CAWS Shelter Clinic' }}</span>
+                                        <span class="text-slate-400 dark:text-slate-500 font-medium">Event Venue</span>
+                                        <span class="font-medium text-slate-700 dark:text-slate-300">{{ $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)' }}</span>
                                     </div>
                                 </div>
 
@@ -695,7 +695,7 @@
                                                     '{{ addslashes($pet->name ?? 'Pet') }}',
                                                     '{{ addslashes($application->applicant_name) }}',
                                                     '{{ $application->kapon_scheduled_date ? $application->kapon_scheduled_date->format('Y-m-d\TH:i') : '' }}',
-                                                    '{{ addslashes($application->kapon_venue ?? 'CAWS Shelter Clinic') }}',
+                                                    '{{ addslashes($application->kapon_venue ?? 'Limketkai Mall (CAWS Kapon Event)') }}',
                                                     '{{ addslashes($application->kapon_instructions ?? 'Strictly fast pet: no food or water 8-10 hours prior to surgery.') }}'
                                                 )"
                                                 class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl {{ $isKaponScheduled ? 'bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200' : 'bg-[#199CA4] hover:bg-[#13787F] text-white shadow-2xs' }} text-xs font-extrabold transition cursor-pointer">
@@ -969,7 +969,7 @@
                                 <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Adopter Details</th>
                                 <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Handover Date</th>
                                 <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Kapon Status & Wait Time</th>
-                                <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Clinic Schedule</th>
+                                <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Event Schedule</th>
                                 <th class="px-3.5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 text-right">Actions</th>
                             </tr>
                         @else
@@ -1099,7 +1099,7 @@
                                         @if($isScheduled)
                                             <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1">
                                                 <svg class="w-3.5 h-3.5 text-[#199CA4]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                                                <span>{{ $application->kapon_venue ?: 'CAWS Shelter Clinic' }}</span>
+                                                <span>{{ $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)' }}</span>
                                             </div>
                                             <div class="text-[10px] text-slate-400 truncate max-w-xs mt-0.5" title="{{ $application->kapon_instructions }}">
                                                 {{ $application->kapon_instructions ?: 'Fast 8-10 hours' }}
@@ -1123,7 +1123,7 @@
                                                         '{{ addslashes($pet->name ?? 'Pet') }}',
                                                         '{{ addslashes($application->applicant_name) }}',
                                                         '{{ $application->kapon_scheduled_date ? $application->kapon_scheduled_date->format('Y-m-d\TH:i') : '' }}',
-                                                        '{{ addslashes($application->kapon_venue ?? 'CAWS Shelter Clinic') }}',
+                                                        '{{ addslashes($application->kapon_venue ?? 'Limketkai Mall (CAWS Kapon Event)') }}',
                                                         '{{ addslashes($application->kapon_instructions ?? 'Strictly fast pet: no food or water 8-10 hours prior to surgery.') }}'
                                                     )"
                                                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl {{ $isScheduled ? 'bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.12] text-slate-700 dark:text-slate-200' : 'bg-[#199CA4] hover:bg-[#13787F] text-white shadow-2xs' }} font-extrabold transition text-xs cursor-pointer">
@@ -1655,11 +1655,17 @@
 
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                                Clinic Venue / Location <span class="text-rose-500">*</span>
+                                Kapon Event Venue / Location <span class="text-rose-500">*</span>
                             </label>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                                <button type="button" @click="kaponVenue = 'Limketkai Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20 transition cursor-pointer">Limketkai Mall</button>
+                                <button type="button" @click="kaponVenue = 'Centrio Ayala Mall (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">Centrio Mall</button>
+                                <button type="button" @click="kaponVenue = 'SM CDO Downtown (CAWS Kapon Event)'" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition cursor-pointer">SM CDO Downtown</button>
+                            </div>
                             <input type="text" 
                                    name="kapon_venue" 
                                    x-model="kaponVenue"
+                                   placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Outreach Event"
                                    required
                                    class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
                         </div>

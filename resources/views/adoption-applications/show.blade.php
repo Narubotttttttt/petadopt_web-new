@@ -1273,7 +1273,7 @@
                                 <div class="flex items-start justify-between gap-2">
                                     <span class="text-slate-500 dark:text-slate-400 font-medium">Venue:</span>
                                     <span class="font-bold text-slate-800 dark:text-slate-200 text-right">
-                                        {{ $application->kapon_venue ?: 'CAWS Shelter Clinic' }}
+                                        {{ $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)' }}
                                     </span>
                                 </div>
                                 @if(!empty($application->kapon_instructions))
@@ -1408,12 +1408,12 @@
 
                                     <div>
                                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                                            Venue / Clinic Location
+                                            Kapon Event Venue / Location
                                         </label>
                                         <input type="text" 
                                                name="kapon_venue" 
-                                               value="{{ old('kapon_venue', $application->kapon_venue ?: 'CAWS Shelter Clinic') }}"
-                                               placeholder="e.g. CAWS Shelter Clinic / CDO City Vet Office"
+                                               value="{{ old('kapon_venue', $application->kapon_venue ?: 'Limketkai Mall (CAWS Kapon Event)') }}"
+                                               placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Event"
                                                class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
                                     </div>
 
@@ -2082,8 +2082,8 @@
                                         <input type="datetime-local" name="kapon_scheduled_date" :required="kaponChoice === 'schedule_now'" class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#12141C] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
                                     </div>
                                     <div>
-                                        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Clinic Venue</label>
-                                        <input type="text" name="kapon_venue" value="CAWS Shelter Clinic" class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#12141C] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
+                                        <label class="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">Kapon Event Venue</label>
+                                        <input type="text" name="kapon_venue" value="Limketkai Mall (CAWS Kapon Event)" placeholder="e.g. Limketkai Mall, Centrio Mall, or CAWS Kapon Event" class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-white dark:bg-[#12141C] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-[#199CA4]">
                                     </div>
                                 </div>
 

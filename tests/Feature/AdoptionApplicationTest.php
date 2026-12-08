@@ -1959,7 +1959,7 @@ class AdoptionApplicationTest extends TestCase
         $response->assertSee('Adopter Details');
         $response->assertSee('Handover Date');
         $response->assertSee('Kapon Status & Wait Time', false);
-        $response->assertSee('Clinic Schedule');
+        $response->assertSee('Event Schedule');
 
         // Content
         $response->assertSee('Brownie');
