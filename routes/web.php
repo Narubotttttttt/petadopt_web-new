@@ -180,6 +180,6 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
 });
 
 // Public signed route for contract downloads — accessible by mobile browsers without web session
-Route::get('/contract/{id}/download', [\App\Http\Controllers\AdoptionApplicationController::class, 'downloadContract'])->name('contract.download')->middleware('signed');
+Route::get('/contract/{id}/download', [\App\Http\Controllers\AdoptionApplicationController::class, 'downloadContract'])->name('contract.download')->middleware('signed:relative');
 
 require __DIR__.'/auth.php';

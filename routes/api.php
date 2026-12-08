@@ -170,9 +170,25 @@ Route::middleware('auth:sanctum')->group(function () {
                 'message' => 'Official adoption contract is locked until CAWS staff physically verifies your original documents and finalizes the handover at the meet-and-greet event.',
             ], 403);
         }
-        \Illuminate\Support\Facades\URL::forceRootUrl($request->root());
+        $relativeSignedPath = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+            'contract.download',
+            now()->addMinutes(60),
+            ['id' => $id],
+            false
+        );
+
+        $scheme = (
+            $request->isSecure()
+            || $request->header('x-forwarded-proto') === 'https'
+            || str_contains((string) $request->header('host'), 'vercel.app')
+            || str_contains((string) $request->header('x-forwarded-host'), 'vercel.app')
+            || str_contains((string) $request->header('host'), 'trycloudflare.com')
+        ) ? 'https' : $request->getScheme();
+
+        $root = $scheme . '://' . $request->getHttpHost();
+
         return response()->json([
-            'url' => \Illuminate\Support\Facades\URL::temporarySignedRoute('contract.download', now()->addMinutes(60), ['id' => $id])
+            'url' => rtrim($root, '/') . $relativeSignedPath,
         ]);
     });
     Route::get('/vaccine-reminders', [AdoptionApiController::class, 'vaccineReminders']);

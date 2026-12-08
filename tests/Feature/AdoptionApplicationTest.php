@@ -472,6 +472,65 @@ class AdoptionApplicationTest extends TestCase
         $apiUnlocked->assertJsonStructure(['url']);
     }
 
+    public function test_signed_contract_download_works_across_fluctuating_proxy_scheme_headers(): void
+    {
+        $adopterUser = User::factory()->create([
+            'role' => 'adopter',
+            'email' => 'adopter_proxy@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Kobe',
+            'type' => 'dog',
+            'status' => 'adopted',
+        ]);
+
+        $app = AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'applicant_name' => 'Adopter Proxy Test',
+            'applicant_email' => $adopterUser->email,
+            'status' => 'approved',
+            'signature_path' => 'signatures/adopter_sig.png',
+            'signed_at' => now(),
+            'documents_verified_at' => now(),
+            'staff_signature_path' => 'signatures/staff_sig.png',
+            'staff_signed_at' => now(),
+        ]);
+
+        // Simulate Vercel sending X-Forwarded-Host with fluctuating X-Forwarded-Proto=http
+        $apiResponse = $this->actingAs($adopterUser, 'sanctum')
+            ->withHeaders([
+                'X-Forwarded-Host' => 'caws-petadoption.vercel.app',
+                'X-Forwarded-Proto' => 'http',
+            ])
+            ->getJson("/api/adoption-applications/{$app->id}/contract");
+
+        $apiResponse->assertStatus(200);
+        $signedUrl = $apiResponse->json('url');
+        $this->assertStringStartsWith('https://caws-petadoption.vercel.app/contract/' . $app->id . '/download?', $signedUrl);
+
+        $parts = parse_url($signedUrl);
+        $pathAndQuery = $parts['path'] . '?' . ($parts['query'] ?? '');
+
+        // Both X-Forwarded-Proto=http and X-Forwarded-Proto=https must validate cleanly
+        $httpProtoResponse = $this->withHeaders([
+            'X-Forwarded-Host' => 'caws-petadoption.vercel.app',
+            'X-Forwarded-Proto' => 'http',
+        ])->get($pathAndQuery);
+        $httpProtoResponse->assertStatus(200);
+
+        $httpsProtoResponse = $this->withHeaders([
+            'X-Forwarded-Host' => 'caws-petadoption.vercel.app',
+            'X-Forwarded-Proto' => 'https',
+        ])->get($pathAndQuery);
+        $httpsProtoResponse->assertStatus(200);
+
+        // Tampered signature must still fail with 403
+        $tamperedResponse = $this->get($pathAndQuery . 'tampered');
+        $tamperedResponse->assertStatus(403);
+    }
+
     public function test_sidebar_displays_red_circle_when_new_request_exists(): void
     {
         $staff = User::factory()->create([
