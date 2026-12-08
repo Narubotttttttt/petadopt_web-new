@@ -126,117 +126,115 @@
                                     </div>
                                 </div>
 
-                                {{-- Quick-Log Vaccine Option if not on file --}}
-                                <template x-if="!hasVaccine">
-                                    <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.08]">
-                                        <label class="flex items-center gap-2 cursor-pointer select-none">
-                                            <input type="checkbox" name="log_vaccine" value="1" x-model="logVaccine"
-                                                   class="rounded text-[#199CA4] focus:ring-[#199CA4] h-4 w-4 border-slate-300">
-                                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">
-                                                Administer & log core vaccine now
-                                            </span>
-                                        </label>
+                                {{-- Quick-Log / Update Vaccine Option --}}
+                                <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.08]">
+                                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                                        <input type="checkbox" name="log_vaccine" value="1" x-model="logVaccine"
+                                               class="rounded text-[#199CA4] focus:ring-[#199CA4] h-4 w-4 border-slate-300">
+                                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200"
+                                              x-text="hasVaccine ? 'Administer / update vaccination' : 'Administer & log core vaccine now'">
+                                        </span>
+                                    </label>
 
-                                        {{-- Expanded inputs when checked --}}
-                                        <div x-show="logVaccine" class="mt-2.5 space-y-2" x-transition>
+                                    {{-- Expanded inputs when checked --}}
+                                    <div x-show="logVaccine" class="mt-2.5 space-y-2" x-transition>
+                                        <div>
+                                            <label class="text-[10px] font-bold text-slate-500 uppercase">Vaccine Name</label>
+                                            {{-- Feline Vaccines Dropdown --}}
+                                            <div x-show="petType === 'cat'">
+                                                <select x-model="vaccinePreset"
+                                                        @change="onVaccinePresetChange()"
+                                                        class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
+                                                    <option value="4-in-1 (FVRCP)">4-in-1 (FVRCP) - Core Feline</option>
+                                                    <option value="3-in-1 (FVRCP)">3-in-1 (FVRCP)</option>
+                                                    <option value="Anti-Rabies">Anti-Rabies</option>
+                                                    <option value="FeLV (Feline Leukemia)">FeLV (Feline Leukemia)</option>
+                                                    <option value="Other">Other (Specify Custom Vaccine)</option>
+                                                </select>
+                                            </div>
+                                            {{-- Canine Vaccines Dropdown --}}
+                                            <div x-show="petType !== 'cat'">
+                                                <select x-model="vaccinePreset"
+                                                        @change="onVaccinePresetChange()"
+                                                        class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
+                                                    <option value="5-in-1 (DHPP)">5-in-1 (DHPP) - Core Canine</option>
+                                                    <option value="6-in-1 (DHLPP)">6-in-1 (DHLPP)</option>
+                                                    <option value="8-in-1 (DHLPPC)">8-in-1 (DHLPPC)</option>
+                                                    <option value="Anti-Rabies">Anti-Rabies</option>
+                                                    <option value="Bordetella (Kennel Cough)">Bordetella (Kennel Cough)</option>
+                                                    <option value="Canine Parvovirus (CPV)">Canine Parvovirus (CPV)</option>
+                                                    <option value="Other">Other (Specify Custom Vaccine)</option>
+                                                </select>
+                                            </div>
+                                            <input type="hidden" name="vaccine_name" :disabled="!logVaccine" :value="vaccinePreset === 'Other' ? (vaccineCustomInput.trim() || (petType === 'cat' ? '4-in-1 (FVRCP)' : '5-in-1 (DHPP)')) : vaccinePreset">
+                                            <div x-show="vaccinePreset === 'Other'" class="mt-1.5" x-transition>
+                                                <input type="text" x-model="vaccineCustomInput" placeholder="Specify custom vaccine name..."
+                                                       class="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
+                                            </div>
+                                        </div>
+
+                                        {{-- Next Booster Interval Selector --}}
+                                        <div class="pt-0.5">
+                                            <div class="flex items-center justify-between mb-1">
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Booster Interval / Due In</label>
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold"
+                                                      x-text="vaccineIntervalMonths ? (vaccineIntervalMonths >= 12 && vaccineIntervalMonths % 12 === 0 ? (vaccineIntervalMonths / 12) + ' Year' + (vaccineIntervalMonths > 12 ? 's' : '') : vaccineIntervalMonths + ' Month' + (vaccineIntervalMonths > 1 ? 's' : '')) : 'Custom'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <div class="grid grid-cols-4 gap-1 flex-1">
+                                                    <button type="button" @click="setVaccineInterval(1)"
+                                                            :class="vaccineIntervalMonths === 1 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        1 Mo
+                                                    </button>
+                                                    <button type="button" @click="setVaccineInterval(3)"
+                                                            :class="vaccineIntervalMonths === 3 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        3 Mos
+                                                    </button>
+                                                    <button type="button" @click="setVaccineInterval(6)"
+                                                            :class="vaccineIntervalMonths === 6 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        6 Mos
+                                                    </button>
+                                                    <button type="button" @click="setVaccineInterval(12)"
+                                                            :class="vaccineIntervalMonths === 12 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        1 Year
+                                                    </button>
+                                                </div>
+                                                <select x-model.number="vaccineIntervalMonths"
+                                                        @change="calcVaccineDue()"
+                                                        class="py-1 px-2 text-[10px] bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-lg font-bold text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-[#199CA4] shrink-0"
+                                                        title="Select custom months interval">
+                                                    <option :value="1">1 mo</option>
+                                                    <option :value="2">2 mos</option>
+                                                    <option :value="3">3 mos</option>
+                                                    <option :value="4">4 mos</option>
+                                                    <option :value="6">6 mos</option>
+                                                    <option :value="9">9 mos</option>
+                                                    <option :value="12">12 mos (1 yr)</option>
+                                                    <option :value="24">24 mos (2 yrs)</option>
+                                                    <option :value="36">36 mos (3 yrs)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-2">
                                             <div>
-                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Vaccine Name</label>
-                                                {{-- Feline Vaccines Dropdown --}}
-                                                <div x-show="petType === 'cat'">
-                                                    <select x-model="vaccinePreset"
-                                                            @change="onVaccinePresetChange()"
-                                                            class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                        <option value="4-in-1 (FVRCP)">4-in-1 (FVRCP) - Core Feline</option>
-                                                        <option value="3-in-1 (FVRCP)">3-in-1 (FVRCP)</option>
-                                                        <option value="Anti-Rabies">Anti-Rabies</option>
-                                                        <option value="FeLV (Feline Leukemia)">FeLV (Feline Leukemia)</option>
-                                                        <option value="Other">Other (Specify Custom Vaccine)</option>
-                                                    </select>
-                                                </div>
-                                                {{-- Canine Vaccines Dropdown --}}
-                                                <div x-show="petType !== 'cat'">
-                                                    <select x-model="vaccinePreset"
-                                                            @change="onVaccinePresetChange()"
-                                                            class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                        <option value="5-in-1 (DHPP)">5-in-1 (DHPP) - Core Canine</option>
-                                                        <option value="6-in-1 (DHLPP)">6-in-1 (DHLPP)</option>
-                                                        <option value="8-in-1 (DHLPPC)">8-in-1 (DHLPPC)</option>
-                                                        <option value="Anti-Rabies">Anti-Rabies</option>
-                                                        <option value="Bordetella (Kennel Cough)">Bordetella (Kennel Cough)</option>
-                                                        <option value="Canine Parvovirus (CPV)">Canine Parvovirus (CPV)</option>
-                                                        <option value="Other">Other (Specify Custom Vaccine)</option>
-                                                    </select>
-                                                </div>
-                                                <input type="hidden" name="vaccine_name" :value="vaccinePreset === 'Other' ? (vaccineCustomInput.trim() || (petType === 'cat' ? '4-in-1 (FVRCP)' : '5-in-1 (DHPP)')) : vaccinePreset">
-                                                <div x-show="vaccinePreset === 'Other'" class="mt-1.5" x-transition>
-                                                    <input type="text" x-model="vaccineCustomInput" placeholder="Specify custom vaccine name..."
-                                                           class="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Administered</label>
+                                                <input type="date" name="vaccine_date" x-model="vaccineDateInput" :disabled="!logVaccine"
+                                                       @change="calcVaccineDue()"
+                                                       class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
                                             </div>
-
-                                            {{-- Next Booster Interval Selector --}}
-                                            <div class="pt-0.5">
-                                                <div class="flex items-center justify-between mb-1">
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Booster Interval / Due In</label>
-                                                    <span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold"
-                                                          x-text="vaccineIntervalMonths ? (vaccineIntervalMonths >= 12 && vaccineIntervalMonths % 12 === 0 ? (vaccineIntervalMonths / 12) + ' Year' + (vaccineIntervalMonths > 12 ? 's' : '') : vaccineIntervalMonths + ' Month' + (vaccineIntervalMonths > 1 ? 's' : '')) : 'Custom'"></span>
-                                                </div>
-                                                <div class="flex items-center gap-1.5">
-                                                    <div class="grid grid-cols-4 gap-1 flex-1">
-                                                        <button type="button" @click="setVaccineInterval(1)"
-                                                                :class="vaccineIntervalMonths === 1 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            1 Mo
-                                                        </button>
-                                                        <button type="button" @click="setVaccineInterval(3)"
-                                                                :class="vaccineIntervalMonths === 3 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            3 Mos
-                                                        </button>
-                                                        <button type="button" @click="setVaccineInterval(6)"
-                                                                :class="vaccineIntervalMonths === 6 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            6 Mos
-                                                        </button>
-                                                        <button type="button" @click="setVaccineInterval(12)"
-                                                                :class="vaccineIntervalMonths === 12 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            1 Year
-                                                        </button>
-                                                    </div>
-                                                    <select x-model.number="vaccineIntervalMonths"
-                                                            @change="calcVaccineDue()"
-                                                            class="py-1 px-2 text-[10px] bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-lg font-bold text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-[#199CA4] shrink-0"
-                                                            title="Select custom months interval">
-                                                        <option :value="1">1 mo</option>
-                                                        <option :value="2">2 mos</option>
-                                                        <option :value="3">3 mos</option>
-                                                        <option :value="4">4 mos</option>
-                                                        <option :value="6">6 mos</option>
-                                                        <option :value="9">9 mos</option>
-                                                        <option :value="12">12 mos (1 yr)</option>
-                                                        <option :value="24">24 mos (2 yrs)</option>
-                                                        <option :value="36">36 mos (3 yrs)</option>
-                                                    </select>
-                                                </div>
-                                            </div>
-
-                                            <div class="grid grid-cols-2 gap-2">
-                                                <div>
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Administered</label>
-                                                    <input type="date" name="vaccine_date" x-model="vaccineDateInput"
-                                                           @change="calcVaccineDue()"
-                                                           class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
-                                                <div>
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Next Booster</label>
-                                                    <input type="date" name="vaccine_next_due" x-model="vaccineNextDueInput"
-                                                           class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
+                                            <div>
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Next Booster</label>
+                                                <input type="date" name="vaccine_next_due" x-model="vaccineNextDueInput" :disabled="!logVaccine"
+                                                       class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
                                             </div>
                                         </div>
                                     </div>
-                                </template>
+                                </div>
                             </div>
 
                             {{-- Deworming Card --}}
@@ -270,99 +268,97 @@
                                     </div>
                                 </div>
 
-                                {{-- Quick-Log Deworming Option if not on file --}}
-                                <template x-if="!hasDeworming">
-                                    <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.08]">
-                                        <label class="flex items-center gap-2 cursor-pointer select-none">
-                                            <input type="checkbox" name="log_deworming" value="1" x-model="logDeworming"
-                                                   class="rounded text-[#199CA4] focus:ring-[#199CA4] h-4 w-4 border-slate-300">
-                                            <span class="text-xs font-bold text-slate-700 dark:text-slate-200">
-                                                Administer & log deworming now
-                                            </span>
-                                        </label>
+                                {{-- Quick-Log / Update Deworming Option --}}
+                                <div class="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/[0.08]">
+                                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                                        <input type="checkbox" name="log_deworming" value="1" x-model="logDeworming"
+                                               class="rounded text-[#199CA4] focus:ring-[#199CA4] h-4 w-4 border-slate-300">
+                                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200"
+                                              x-text="hasDeworming ? 'Administer / update deworming' : 'Administer & log deworming now'">
+                                        </span>
+                                    </label>
 
-                                        {{-- Expanded inputs when checked --}}
-                                        <div x-show="logDeworming" class="mt-2.5 space-y-2" x-transition>
-                                            <div>
-                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Dewormer Product</label>
-                                                <select x-model="dewormerPreset"
-                                                        @change="onDewormerPresetChange()"
-                                                        class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                    <option value="Pyrantel Embonate">Pyrantel Embonate</option>
-                                                    <option value="Canex Puppy/Dog">Canex Puppy/Dog</option>
-                                                    <option value="Drontal Plus">Drontal Plus</option>
-                                                    <option value="Heartgard Plus">Heartgard Plus</option>
-                                                    <option value="Broadline (Feline Spot-on)">Broadline (Feline Spot-on)</option>
-                                                    <option value="Anthelmintic Dewormer">Anthelmintic Dewormer (Standard)</option>
-                                                    <option value="Other">Other (Specify Custom Brand)</option>
+                                    {{-- Expanded inputs when checked --}}
+                                    <div x-show="logDeworming" class="mt-2.5 space-y-2" x-transition>
+                                        <div>
+                                            <label class="text-[10px] font-bold text-slate-500 uppercase">Dewormer Product</label>
+                                            <select x-model="dewormerPreset"
+                                                    @change="onDewormerPresetChange()"
+                                                    class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
+                                                <option value="Pyrantel Embonate">Pyrantel Embonate</option>
+                                                <option value="Canex Puppy/Dog">Canex Puppy/Dog</option>
+                                                <option value="Drontal Plus">Drontal Plus</option>
+                                                <option value="Heartgard Plus">Heartgard Plus</option>
+                                                <option value="Broadline (Feline Spot-on)">Broadline (Feline Spot-on)</option>
+                                                <option value="Anthelmintic Dewormer">Anthelmintic Dewormer (Standard)</option>
+                                                <option value="Other">Other (Specify Custom Brand)</option>
+                                            </select>
+                                            <input type="hidden" name="dewormer_name" :disabled="!logDeworming" :value="dewormerPreset === 'Other' ? (dewormerCustomInput.trim() || 'Anthelmintic Dewormer') : dewormerPreset">
+                                            <div x-show="dewormerPreset === 'Other'" class="mt-1.5" x-transition>
+                                                <input type="text" x-model="dewormerCustomInput" placeholder="Specify custom dewormer brand..."
+                                                       class="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
+                                            </div>
+                                        </div>
+
+                                        {{-- Deworming Interval Selector --}}
+                                        <div class="pt-0.5">
+                                            <div class="flex items-center justify-between mb-1">
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Deworming Interval / Due In</label>
+                                                <span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold"
+                                                      x-text="dewormerIntervalMonths ? (dewormerIntervalMonths >= 12 && dewormerIntervalMonths % 12 === 0 ? (dewormerIntervalMonths / 12) + ' Year' + (dewormerIntervalMonths > 12 ? 's' : '') : dewormerIntervalMonths + ' Month' + (dewormerIntervalMonths > 1 ? 's' : '')) : 'Custom'"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <div class="grid grid-cols-4 gap-1 flex-1">
+                                                    <button type="button" @click="setDewormerInterval(1)"
+                                                            :class="dewormerIntervalMonths === 1 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        1 Mo
+                                                    </button>
+                                                    <button type="button" @click="setDewormerInterval(2)"
+                                                            :class="dewormerIntervalMonths === 2 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        2 Mos
+                                                    </button>
+                                                    <button type="button" @click="setDewormerInterval(3)"
+                                                            :class="dewormerIntervalMonths === 3 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        3 Mos
+                                                    </button>
+                                                    <button type="button" @click="setDewormerInterval(6)"
+                                                            :class="dewormerIntervalMonths === 6 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
+                                                            class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
+                                                        6 Mos
+                                                    </button>
+                                                </div>
+                                                <select x-model.number="dewormerIntervalMonths"
+                                                        @change="calcDewormerDue()"
+                                                        class="py-1 px-2 text-[10px] bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-lg font-bold text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-[#199CA4] shrink-0"
+                                                        title="Select custom months interval">
+                                                    <option :value="1">1 mo</option>
+                                                    <option :value="2">2 mos</option>
+                                                    <option :value="3">3 mos</option>
+                                                    <option :value="4">4 mos</option>
+                                                    <option :value="6">6 mos</option>
+                                                    <option :value="12">12 mos (1 yr)</option>
                                                 </select>
-                                                <input type="hidden" name="dewormer_name" :value="dewormerPreset === 'Other' ? (dewormerCustomInput.trim() || 'Anthelmintic Dewormer') : dewormerPreset">
-                                                <div x-show="dewormerPreset === 'Other'" class="mt-1.5" x-transition>
-                                                    <input type="text" x-model="dewormerCustomInput" placeholder="Specify custom dewormer brand..."
-                                                           class="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
                                             </div>
+                                        </div>
 
-                                            {{-- Deworming Interval Selector --}}
-                                            <div class="pt-0.5">
-                                                <div class="flex items-center justify-between mb-1">
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Deworming Interval / Due In</label>
-                                                    <span class="text-[10px] text-slate-400 dark:text-slate-500 font-semibold"
-                                                          x-text="dewormerIntervalMonths ? (dewormerIntervalMonths >= 12 && dewormerIntervalMonths % 12 === 0 ? (dewormerIntervalMonths / 12) + ' Year' + (dewormerIntervalMonths > 12 ? 's' : '') : dewormerIntervalMonths + ' Month' + (dewormerIntervalMonths > 1 ? 's' : '')) : 'Custom'"></span>
-                                                </div>
-                                                <div class="flex items-center gap-1.5">
-                                                    <div class="grid grid-cols-4 gap-1 flex-1">
-                                                        <button type="button" @click="setDewormerInterval(1)"
-                                                                :class="dewormerIntervalMonths === 1 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            1 Mo
-                                                        </button>
-                                                        <button type="button" @click="setDewormerInterval(2)"
-                                                                :class="dewormerIntervalMonths === 2 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            2 Mos
-                                                        </button>
-                                                        <button type="button" @click="setDewormerInterval(3)"
-                                                                :class="dewormerIntervalMonths === 3 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            3 Mos
-                                                        </button>
-                                                        <button type="button" @click="setDewormerInterval(6)"
-                                                                :class="dewormerIntervalMonths === 6 ? 'bg-[#199CA4] text-white border-[#199CA4] shadow-2xs' : 'bg-white dark:bg-[#171923] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04]'"
-                                                                class="py-1 px-1 rounded-lg text-[10px] font-bold border transition text-center cursor-pointer">
-                                                            6 Mos
-                                                        </button>
-                                                    </div>
-                                                    <select x-model.number="dewormerIntervalMonths"
-                                                            @change="calcDewormerDue()"
-                                                            class="py-1 px-2 text-[10px] bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-lg font-bold text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-[#199CA4] shrink-0"
-                                                            title="Select custom months interval">
-                                                        <option :value="1">1 mo</option>
-                                                        <option :value="2">2 mos</option>
-                                                        <option :value="3">3 mos</option>
-                                                        <option :value="4">4 mos</option>
-                                                        <option :value="6">6 mos</option>
-                                                        <option :value="12">12 mos (1 yr)</option>
-                                                    </select>
-                                                </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Administered</label>
+                                                <input type="date" name="dewormer_date" x-model="dewormerDateInput" :disabled="!logDeworming"
+                                                       @change="calcDewormerDue()"
+                                                       class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
                                             </div>
-
-                                            <div class="grid grid-cols-2 gap-2">
-                                                <div>
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Administered</label>
-                                                    <input type="date" name="dewormer_date" x-model="dewormerDateInput"
-                                                           @change="calcDewormerDue()"
-                                                           class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
-                                                <div>
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase">Next Due</label>
-                                                    <input type="date" name="dewormer_next_due" x-model="dewormerNextDueInput"
-                                                           class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
-                                                </div>
+                                            <div>
+                                                <label class="text-[10px] font-bold text-slate-500 uppercase">Next Due</label>
+                                                <input type="date" name="dewormer_next_due" x-model="dewormerNextDueInput" :disabled="!logDeworming"
+                                                       class="w-full mt-0.5 px-2.5 py-1.5 text-xs bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] rounded-xl font-medium focus:ring-1 focus:ring-[#199CA4]">
                                             </div>
                                         </div>
                                     </div>
-                                </template>
+                                </div>
                             </div>
 
                         </div>
@@ -546,7 +542,7 @@
             },
 
             get isVaccineValid() {
-                if (this.hasVaccine) return true;
+                if (this.hasVaccine && !this.logVaccine) return true;
                 if (!this.logVaccine) return false;
                 if (this.vaccinePreset === 'Other' && !this.vaccineCustomInput.trim()) return false;
                 if (!this.vaccineDateInput) return false;
@@ -554,7 +550,7 @@
             },
 
             get isDewormingValid() {
-                if (this.hasDeworming) return true;
+                if (this.hasDeworming && !this.logDeworming) return true;
                 if (!this.logDeworming) return false;
                 if (this.dewormerPreset === 'Other' && !this.dewormerCustomInput.trim()) return false;
                 if (!this.dewormerDateInput) return false;

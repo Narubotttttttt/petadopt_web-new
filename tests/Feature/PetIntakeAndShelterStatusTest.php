@@ -360,4 +360,88 @@ class PetIntakeAndShelterStatusTest extends TestCase
             'message' => "{$inShelterPet->name} is currently in shelter care or not ready for adoption.",
         ]);
     }
+
+    public function test_staff_can_log_new_vaccination_and_deworming_when_marking_reclaimed_pet_ready(): void
+    {
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Reclaimed Rex',
+            'breed' => 'Aspin',
+            'color' => 'Brown',
+            'gender' => 'male',
+            'type' => 'dog',
+            'status' => 'in_shelter',
+        ]);
+
+        $oldVaccine = \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'category' => 'vaccination',
+            'vaccine_name' => '5-in-1 (DHPP)',
+            'date' => now()->subMonths(4)->toDateString(),
+            'next_due_date' => now()->subDays(5)->toDateString(),
+            'administered_by' => 'Former Shelter Vet',
+            'created_by' => $staff->id,
+        ]);
+
+        $oldDeworm = \App\Models\MedicalLog::create([
+            'pet_id' => $pet->id,
+            'category' => 'deworming',
+            'vaccine_name' => 'Pyrantel Embonate',
+            'date' => now()->subMonths(4)->toDateString(),
+            'next_due_date' => now()->subDays(5)->toDateString(),
+            'administered_by' => 'Former Shelter Vet',
+            'created_by' => $staff->id,
+        ]);
+
+        $today = now()->toDateString();
+        $newVaxDue = now()->addYear()->toDateString();
+        $newDewormDue = now()->addMonths(3)->toDateString();
+
+        $indexResponse = $this->actingAs($staff)->get(route('pets.index', ['status' => 'in_shelter']));
+        $indexResponse->assertOk();
+        $indexResponse->assertSee('Administer / update vaccination');
+        $indexResponse->assertSee('Administer / update deworming');
+
+        $response = $this->actingAs($staff)->post(route('pets.mark-available', $pet), [
+            'custom_temperament' => 'Friendly',
+            'log_vaccine'        => 1,
+            'vaccine_name'       => 'Anti-Rabies',
+            'vaccine_date'       => $today,
+            'vaccine_next_due'   => $newVaxDue,
+            'log_deworming'      => 1,
+            'dewormer_name'      => 'Drontal Plus',
+            'dewormer_date'      => $today,
+            'dewormer_next_due'  => $newDewormDue,
+        ]);
+
+        $response->assertSessionHas('success');
+
+        $pet->refresh();
+        $this->assertSame('available', $pet->status);
+
+        $oldVaccine->refresh();
+        $oldDeworm->refresh();
+        $this->assertNull($oldVaccine->next_due_date);
+        $this->assertNull($oldDeworm->next_due_date);
+
+        $newVaccine = \App\Models\MedicalLog::where('pet_id', $pet->id)
+            ->where('category', 'vaccination')
+            ->where('vaccine_name', 'Anti-Rabies')
+            ->first();
+        $this->assertNotNull($newVaccine);
+        $this->assertSame($today, $newVaccine->date->format('Y-m-d'));
+        $this->assertSame($newVaxDue, $newVaccine->next_due_date->format('Y-m-d'));
+
+        $newDeworm = \App\Models\MedicalLog::where('pet_id', $pet->id)
+            ->where('category', 'deworming')
+            ->where('vaccine_name', 'Drontal Plus')
+            ->first();
+        $this->assertNotNull($newDeworm);
+        $this->assertSame($today, $newDeworm->date->format('Y-m-d'));
+        $this->assertSame($newDewormDue, $newDeworm->next_due_date->format('Y-m-d'));
+    }
 }

@@ -523,9 +523,9 @@ class PetController extends Controller
             }
             $pet->update($updates);
 
+            $rawCustom = $request->input('custom_temperament');
             if ($request->has('temperament_tags') || !empty($rawCustom)) {
                 $tagIds = array_map('intval', $data['temperament_tags'] ?? []);
-                $rawCustom = $request->input('custom_temperament');
                 if (!empty($rawCustom)) {
                     $names = is_array($rawCustom)
                         ? $rawCustom
@@ -555,7 +555,7 @@ class PetController extends Controller
                 $vaxDate = ($data['vaccine_date'] ?? null) ?: now()->toDateString();
                 $vaxNextDue = ($data['vaccine_next_due'] ?? null) ?: Carbon::parse($vaxDate)->addMonths(6)->toDateString();
 
-                MedicalLog::create([
+                $newVaccineLog = MedicalLog::create([
                     'pet_id'          => $pet->id,
                     'category'        => 'vaccination',
                     'vaccine_name'    => $vaxName,
@@ -564,6 +564,13 @@ class PetController extends Controller
                     'administered_by' => $user?->name ?? 'Shelter Clinician',
                     'created_by'      => $user?->id,
                 ]);
+
+                MedicalLog::where('pet_id', $pet->id)
+                    ->where('category', 'vaccination')
+                    ->where('id', '!=', $newVaccineLog->id)
+                    ->whereNotNull('next_due_date')
+                    ->whereDate('next_due_date', '<=', $vaxDate)
+                    ->update(['next_due_date' => null]);
             }
 
             if ($request->boolean('log_deworming')) {
@@ -571,7 +578,7 @@ class PetController extends Controller
                 $dewormDate = ($data['dewormer_date'] ?? null) ?: now()->toDateString();
                 $dewormNextDue = ($data['dewormer_next_due'] ?? null) ?: Carbon::parse($dewormDate)->addMonths(3)->toDateString();
 
-                MedicalLog::create([
+                $newDewormLog = MedicalLog::create([
                     'pet_id'          => $pet->id,
                     'category'        => 'deworming',
                     'vaccine_name'    => $dewormName,
@@ -580,6 +587,13 @@ class PetController extends Controller
                     'administered_by' => $user?->name ?? 'Shelter Clinician',
                     'created_by'      => $user?->id,
                 ]);
+
+                MedicalLog::where('pet_id', $pet->id)
+                    ->where('category', 'deworming')
+                    ->where('id', '!=', $newDewormLog->id)
+                    ->whereNotNull('next_due_date')
+                    ->whereDate('next_due_date', '<=', $dewormDate)
+                    ->update(['next_due_date' => null]);
             }
         });
 
