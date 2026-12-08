@@ -1371,7 +1371,7 @@
                         {{-- MODAL 1: SCHEDULE / ANNOUNCE KAPON --}}
                         <div x-show="showScheduleModal" 
                              x-cloak 
-                             class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+                             class="fixed inset-0 z-[80] overflow-y-auto flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
                              @keydown.escape.window="showScheduleModal = false">
                             <div class="relative w-full max-w-md bg-white dark:bg-[#12141C] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/[0.08] p-5 space-y-4"
                                  @click.outside="showScheduleModal = false">
@@ -1446,7 +1446,7 @@
                         {{-- MODAL 2: MARK AS COMPLETED --}}
                         <div x-show="showCompleteModal" 
                              x-cloak 
-                             class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+                             class="fixed inset-0 z-[80] overflow-y-auto flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
                              @keydown.escape.window="showCompleteModal = false">
                             <div class="relative w-full max-w-md bg-white dark:bg-[#12141C] rounded-2xl shadow-2xl border border-slate-200 dark:border-white/[0.08] p-5 space-y-4"
                                  @click.outside="showCompleteModal = false">
@@ -1900,7 +1900,7 @@
         </div>
 
     {{-- Document Modal Previewer --}}
-    <div id="docModal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeDocModal()">
+    <div id="docModal" class="fixed inset-0 z-[90] hidden bg-slate-900/85 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeDocModal()">
         <div class="relative max-w-4xl w-full bg-white dark:bg-[#12141C] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl p-4" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/[0.08] px-2">
                 <h3 id="docModalTitle" class="text-sm font-extrabold text-slate-800 dark:text-white">Document Preview</h3>
@@ -1917,16 +1917,16 @@
     {{-- In-Person Handover & Staff Signing Modal --}}
     @if(in_array($application->status, ['approved', 'adopted']))
     <div id="handoverSigningModal" 
-         class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm overflow-y-auto p-4 sm:p-6" 
+         class="fixed inset-0 z-[80] hidden bg-black/80 backdrop-blur-sm overflow-y-auto p-4 sm:p-6" 
          style="display: none;"
          onclick="if (event.target === this) closeHandoverModal()">
         
-        <div class="min-h-full flex items-center justify-center pointer-events-none py-6">
-            <div class="relative w-full max-w-xl bg-white dark:bg-[#12141C] border border-slate-200/80 dark:border-white/[0.08] rounded-3xl overflow-hidden shadow-2xl transition-all pointer-events-auto"
+        <div class="min-h-full flex items-center justify-center pointer-events-none py-4">
+            <div class="relative w-full max-w-xl bg-white dark:bg-[#12141C] border border-slate-200/80 dark:border-white/[0.1] rounded-3xl overflow-hidden shadow-2xl transition-all pointer-events-auto max-h-[90vh] flex flex-col"
                  onclick="event.stopPropagation()">
                 
                 {{-- Modal Header --}}
-                <div class="flex items-center justify-between p-5 border-b border-slate-100 dark:border-white/[0.08]">
+                <div class="flex items-center justify-between p-5 border-b border-slate-100 dark:border-white/[0.08] shrink-0">
                     <div>
                         <h3 class="text-base font-extrabold text-slate-800 dark:text-white">
                             Adoption Handover & Staff Endorsement
@@ -1942,7 +1942,7 @@
                 </div>
 
                 {{-- Modal Form --}}
-                <form id="handoverFinalizeForm" action="{{ route('adoption-applications.finalize-handover', $application) }}" method="POST" onsubmit="return handleHandoverSubmit(event)" class="p-6 space-y-5">
+                <form id="handoverFinalizeForm" action="{{ route('adoption-applications.finalize-handover', $application) }}" method="POST" onsubmit="return handleHandoverSubmit(event)" class="p-6 space-y-5 overflow-y-auto">
                     @csrf
                     <input type="hidden" name="use_saved_signature" id="useSavedSignatureInput" value="{{ Auth::user()?->digital_signature_path ? '1' : '0' }}">
                     <input type="hidden" name="signature_data" id="modalSignatureDataInput">
