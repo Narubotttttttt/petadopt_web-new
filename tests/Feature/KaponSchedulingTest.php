@@ -212,11 +212,10 @@ class KaponSchedulingTest extends TestCase
         $this->assertStringContainsString('Strictly fast', $data['kapon_instructions']);
     }
 
-    public function test_sidebar_displays_kapon_queue_link_with_awaiting_count(): void
+    public function test_sidebar_does_not_display_kapon_queue_link(): void
     {
         $admin = $this->createAdminUser();
         $petAwaiting = $this->createPet(['name' => 'Bantay', 'is_neutered' => false]);
-        $petScheduled = $this->createPet(['name' => 'Muning', 'is_neutered' => false]);
 
         $this->makeApplication([
             'pet_id' => $petAwaiting->id,
@@ -225,20 +224,11 @@ class KaponSchedulingTest extends TestCase
             'kapon_status' => 'awaiting_schedule',
         ]);
 
-        $this->makeApplication([
-            'pet_id' => $petScheduled->id,
-            'applicant_name' => 'Scheduled Adopter',
-            'applicant_email' => 'scheduled@example.com',
-            'kapon_status' => 'scheduled',
-            'kapon_scheduled_date' => now()->addDays(3),
-        ]);
-
         $response = $this->actingAs($admin)->get(route('adopters.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Kapon Queue');
-        $response->assertSee('kapon_filter=awaiting', false);
-        $response->assertSee('data-testid="kapon-awaiting-badge"', false);
+        $response->assertDontSee('Kapon Queue');
+        $response->assertDontSee('kapon_filter=awaiting', false);
         $response->assertSee('Awaiting Kapon (1)');
     }
 
@@ -283,7 +273,7 @@ class KaponSchedulingTest extends TestCase
         $filteredResponse->assertSee('Maria Awaiting');
         $filteredResponse->assertSee('Choco');
         $filteredResponse->assertSee('Kapon: Awaiting Schedule');
-        $filteredResponse->assertSee('Set Kapon');
+        $filteredResponse->assertSee('Schedule Kapon');
         $filteredResponse->assertSee('Kapon Schedule & Status', false);
         $filteredResponse->assertDontSee('Pedro Scheduled');
         $filteredResponse->assertDontSee('Ana Completed');
@@ -291,7 +281,12 @@ class KaponSchedulingTest extends TestCase
         $allResponse = $this->actingAs($admin)->get(route('adopters.index'));
         $allResponse->assertStatus(200);
         $allResponse->assertSee('Pedro Scheduled');
-        $allResponse->assertSee('Update Kapon');
+        $allResponse->assertSee('Schedule Kapon');
         $allResponse->assertSee('Kapon Completed');
+
+        $neuteredOnlyResponse = $this->actingAs($admin)->get(route('adopters.index', ['search' => 'Ana Completed']));
+        $neuteredOnlyResponse->assertStatus(200);
+        $neuteredOnlyResponse->assertSee('Ana Completed');
+        $neuteredOnlyResponse->assertDontSee('>Schedule Kapon<', false);
     }
 }

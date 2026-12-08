@@ -8,12 +8,6 @@
 		&& !request()->routeIs('adopters.reports*')
 		&& \App\Services\AdminNotificationService::getUnviewedHealthWelfareUpdatesCount() > 0
 	);
-	$isKaponQueueRoute = request()->routeIs('adoption-applications.*') && request()->query('status') === 'kapon';
-	$isAdoptionRequestsRoute = request()->routeIs('adoption-applications.*') && !$isKaponQueueRoute;
-	$kaponAwaitingCount = $kaponAwaitingCount ?? \App\Models\AdoptionApplication::where('status', 'approved')
-		->whereNotNull('documents_verified_at')
-		->where('kapon_status', 'awaiting_schedule')
-		->count();
 @endphp
 <div class="hidden lg:block fixed inset-y-0 left-0 z-40">
 	<aside class="w-64 h-full border-r border-[#10565D]/40 dark:border-white/[0.06] bg-[#146970] dark:bg-[#0C0D13] text-teal-50 dark:text-slate-300 shadow-md flex flex-col select-none transition-colors duration-150">
@@ -89,11 +83,11 @@
 				{{-- Adoption Requests --}}
 				<a href="{{ route('adoption-applications.index', ['status' => 'pending']) }}" title="Adoption Requests"
 					@click="hasNewAdoption = false; try { fetch('{{ route('adoption-applications.mark-viewed') }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } }) } catch(e){}"
-					class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ $isAdoptionRequestsRoute ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
-					@if($isAdoptionRequestsRoute)
+					class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ request()->routeIs('adoption-applications.*') ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
+					@if(request()->routeIs('adoption-applications.*'))
 						<span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-teal-200 dark:bg-[#199CA4]"></span>
 					@endif
-					<span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ $isAdoptionRequestsRoute ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
+					<span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ request()->routeIs('adoption-applications.*') ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 6h18M3 14h18M3 18h18"></path></svg>
 					</span>
 					<span class="whitespace-nowrap tracking-wide">Adoption Requests</span>
@@ -115,23 +109,6 @@
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 10-8 0v4M5 11h14v10H5V11z"></path></svg>
 					</span>
 					<span class="whitespace-nowrap tracking-wide">Adopters</span>
-				</a>
-
-				{{-- Kapon Queue --}}
-				<a href="{{ route('adoption-applications.index', ['status' => 'kapon', 'kapon_filter' => 'awaiting']) }}" title="Kapon Queue"
-					class="group relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ $isKaponQueueRoute ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
-					@if($isKaponQueueRoute)
-						<span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-teal-200 dark:bg-[#199CA4]"></span>
-					@endif
-					<span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ $isKaponQueueRoute ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-					</span>
-					<span class="whitespace-nowrap tracking-wide">Kapon Queue</span>
-					@if($kaponAwaitingCount > 0)
-						<span class="ml-auto inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1.5 rounded-full text-[10px] font-extrabold bg-amber-400/90 text-slate-900 dark:bg-amber-500/25 dark:text-amber-300 ring-1 ring-amber-300/60 dark:ring-amber-500/40" data-testid="kapon-awaiting-badge">
-							{{ $kaponAwaitingCount }}
-						</span>
-					@endif
 				</a>
 
 				{{-- Health & Welfare Updates --}}
@@ -342,11 +319,11 @@
 
                 {{-- Adoption Requests --}}
                 <a href="{{ route('adoption-applications.index', ['status' => 'pending']) }}" @click="mobileNavOpen = false; hasNewAdoption = false; try { fetch('{{ route('adoption-applications.mark-viewed') }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } }) } catch(e){}" title="Adoption Requests"
-                    class="group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ $isAdoptionRequestsRoute ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
-                    @if($isAdoptionRequestsRoute)
+                    class="group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ request()->routeIs('adoption-applications.*') ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
+                    @if(request()->routeIs('adoption-applications.*'))
                         <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-teal-200 dark:bg-[#199CA4]"></span>
                     @endif
-                    <span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ $isAdoptionRequestsRoute ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ request()->routeIs('adoption-applications.*') ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 6h18M3 14h18M3 18h18"></path></svg>
                     </span>
                     <span class="whitespace-nowrap tracking-wide">Adoption Requests</span>
@@ -368,23 +345,6 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 10-8 0v4M5 11h14v10H5V11z"></path></svg>
                     </span>
                     <span class="whitespace-nowrap tracking-wide">Adopters</span>
-                </a>
-
-                {{-- Kapon Queue --}}
-                <a href="{{ route('adoption-applications.index', ['status' => 'kapon', 'kapon_filter' => 'awaiting']) }}" @click="mobileNavOpen = false" title="Kapon Queue"
-                    class="group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 {{ $isKaponQueueRoute ? 'bg-white/20 dark:bg-white/[0.06] text-white shadow-xs backdrop-blur-xs' : 'text-teal-100/90 dark:text-slate-400 hover:text-white dark:hover:text-white hover:bg-white/10 dark:hover:bg-white/[0.03]' }}">
-                    @if($isKaponQueueRoute)
-                        <span class="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-teal-200 dark:bg-[#199CA4]"></span>
-                    @endif
-                    <span class="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-xl transition-all duration-150 {{ $isKaponQueueRoute ? 'bg-white/20 text-white dark:bg-[#199CA4]/15 dark:text-[#41C1CB]' : 'bg-white/10 dark:bg-white/[0.04] text-teal-100/90 dark:text-slate-400 group-hover:bg-white/15 dark:group-hover:bg-white/[0.08] group-hover:text-white dark:group-hover:text-white' }}">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                    </span>
-                    <span class="whitespace-nowrap tracking-wide">Kapon Queue</span>
-                    @if($kaponAwaitingCount > 0)
-                        <span class="ml-auto inline-flex items-center justify-center min-w-[1.35rem] h-5 px-1.5 rounded-full text-[10px] font-extrabold bg-amber-400/90 text-slate-900 dark:bg-amber-500/25 dark:text-amber-300 ring-1 ring-amber-300/60 dark:ring-amber-500/40" data-testid="kapon-awaiting-badge">
-                            {{ $kaponAwaitingCount }}
-                        </span>
-                    @endif
                 </a>
 
                 {{-- Health & Welfare Updates --}}

@@ -532,9 +532,9 @@
                                                 <button type="button"
                                                     @click='openKaponModal(@json($app->id), @json($petNameStr), @json($adopter->applicant_name), @json($kaponPrefillDate), @json($app->kapon_venue ?? ""), @json($app->kapon_instructions ?? ""), "schedule")'
                                                     class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border {{ ($app->kapon_status ?? '') === 'scheduled' ? 'border-[#199CA4]/40 bg-[#199CA4]/10 text-[#199CA4] dark:text-[#41C1CB] hover:bg-[#199CA4]/20' : 'border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60' }} text-xs font-bold transition shadow-2xs cursor-pointer"
-                                                    title="{{ ($app->kapon_status ?? '') === 'scheduled' ? 'Update or Complete Kapon Schedule' : 'Set Kapon Schedule' }}">
+                                                    title="Schedule or Update Kapon">
                                                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                                    <span>{{ ($app->kapon_status ?? '') === 'scheduled' ? 'Update Kapon' : 'Set Kapon' }}</span>
+                                                    <span>Schedule Kapon</span>
                                                 </button>
                                             @endif
                                             @if(empty($app->is_pet_returned) && empty($app->is_pet_deceased))
