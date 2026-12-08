@@ -1010,7 +1010,7 @@
                             <button type="submit"
                                     class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white rounded-xl shadow-xs transition cursor-pointer"
                                     :class="visitActionType === 'reclaim' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-[#199CA4] hover:bg-[#13787F]'"
-                                    x-text="visitActionType === 'reclaim' ? 'Confirm Reclaim & Return to Shelter' : 'Save Home Visit Log'"></button>
+                                    x-text="visitActionType === 'reclaim' ? 'Confirm Reclaim' : 'Save Home Visit'"></button>
                         </div>
                     </form>
                 </div>
