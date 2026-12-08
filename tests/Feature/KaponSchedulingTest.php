@@ -211,4 +211,87 @@ class KaponSchedulingTest extends TestCase
         $this->assertEquals('CAWS Shelter Clinic', $data['kapon_venue']);
         $this->assertStringContainsString('Strictly fast', $data['kapon_instructions']);
     }
+
+    public function test_sidebar_displays_kapon_queue_link_with_awaiting_count(): void
+    {
+        $admin = $this->createAdminUser();
+        $petAwaiting = $this->createPet(['name' => 'Bantay', 'is_neutered' => false]);
+        $petScheduled = $this->createPet(['name' => 'Muning', 'is_neutered' => false]);
+
+        $this->makeApplication([
+            'pet_id' => $petAwaiting->id,
+            'applicant_name' => 'Awaiting Adopter',
+            'applicant_email' => 'awaiting@example.com',
+            'kapon_status' => 'awaiting_schedule',
+        ]);
+
+        $this->makeApplication([
+            'pet_id' => $petScheduled->id,
+            'applicant_name' => 'Scheduled Adopter',
+            'applicant_email' => 'scheduled@example.com',
+            'kapon_status' => 'scheduled',
+            'kapon_scheduled_date' => now()->addDays(3),
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('adopters.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Kapon Queue');
+        $response->assertSee('kapon_filter=awaiting', false);
+        $response->assertSee('data-testid="kapon-awaiting-badge"', false);
+        $response->assertSee('Awaiting Kapon (1)');
+    }
+
+    public function test_adopters_awaiting_kapon_filter_and_quick_kapon_controls(): void
+    {
+        $admin = $this->createAdminUser();
+        $adopterAwaiting = $this->createAdopterUser();
+        $adopterScheduled = $this->createAdopterUser();
+        $adopterCompleted = $this->createAdopterUser();
+
+        $petAwaiting = $this->createPet(['name' => 'Choco', 'is_neutered' => false]);
+        $petScheduled = $this->createPet(['name' => 'Milo', 'is_neutered' => false]);
+        $petCompleted = $this->createPet(['name' => 'Toby', 'is_neutered' => true]);
+
+        $this->makeApplication([
+            'pet_id' => $petAwaiting->id,
+            'user_id' => $adopterAwaiting->id,
+            'applicant_name' => 'Maria Awaiting',
+            'applicant_email' => $adopterAwaiting->email,
+            'kapon_status' => 'awaiting_schedule',
+        ]);
+
+        $this->makeApplication([
+            'pet_id' => $petScheduled->id,
+            'user_id' => $adopterScheduled->id,
+            'applicant_name' => 'Pedro Scheduled',
+            'applicant_email' => $adopterScheduled->email,
+            'kapon_status' => 'scheduled',
+            'kapon_scheduled_date' => now()->addDays(5),
+        ]);
+
+        $this->makeApplication([
+            'pet_id' => $petCompleted->id,
+            'user_id' => $adopterCompleted->id,
+            'applicant_name' => 'Ana Completed',
+            'applicant_email' => $adopterCompleted->email,
+            'kapon_status' => 'completed',
+        ]);
+
+        $filteredResponse = $this->actingAs($admin)->get(route('adopters.index', ['filter' => 'awaiting_kapon']));
+        $filteredResponse->assertStatus(200);
+        $filteredResponse->assertSee('Maria Awaiting');
+        $filteredResponse->assertSee('Choco');
+        $filteredResponse->assertSee('Kapon: Awaiting Schedule');
+        $filteredResponse->assertSee('Set Kapon');
+        $filteredResponse->assertSee('Kapon Schedule & Status', false);
+        $filteredResponse->assertDontSee('Pedro Scheduled');
+        $filteredResponse->assertDontSee('Ana Completed');
+
+        $allResponse = $this->actingAs($admin)->get(route('adopters.index'));
+        $allResponse->assertStatus(200);
+        $allResponse->assertSee('Pedro Scheduled');
+        $allResponse->assertSee('Update Kapon');
+        $allResponse->assertSee('Kapon Completed');
+    }
 }

@@ -102,12 +102,13 @@ class AdopterProfileController extends Controller
                 $resolvedAddress = trim($m[1]);
             }
 
-            // Calculate Monthly Mobile Report Compliance across all adopted pets
+            // Calculate Monthly Mobile Report Compliance & Kapon status across all adopted pets
             $hasOverdueReport = false;
             $maxOverdueDays = 0;
             $hasNewAdoption = false;
             $minDueDays = 999;
             $nextEarliestDueDate = null;
+            $hasAwaitingKapon = false;
 
             foreach ($apps as $app) {
                 $pet = $app->pet;
@@ -117,10 +118,22 @@ class AdopterProfileController extends Controller
                 $isPetDeceased = ($pet?->status === 'deceased') || ($latestUpdate?->health_status === 'deceased');
                 $app->is_pet_returned = $isPetReturned;
                 $app->is_pet_deceased = $isPetDeceased;
+                $app->is_awaiting_kapon = false;
 
                 if ($isPetDeceased || $isPetReturned) {
                     $app->is_report_overdue = false;
                     continue;
+                }
+
+                $kaponStatus = $app->kapon_status ?? 'awaiting_schedule';
+                if (
+                    $app->status === 'approved'
+                    && !empty($app->documents_verified_at)
+                    && !$pet?->is_neutered
+                    && in_array($kaponStatus, ['awaiting_schedule', ''], true)
+                ) {
+                    $app->is_awaiting_kapon = true;
+                    $hasAwaitingKapon = true;
                 }
 
                 if ($latestUpdate) {
@@ -194,6 +207,7 @@ class AdopterProfileController extends Controller
                 'status_label'          => $statusLabel,
                 'badge_theme'           => $badgeTheme,
                 'has_overdue_report'    => $hasOverdueReport,
+                'has_awaiting_kapon'    => $hasAwaitingKapon,
                 'max_overdue_days'      => $maxOverdueDays,
                 'next_due_days'         => ($minDueDays === 999 ? null : $minDueDays),
                 'next_due_date'         => $nextEarliestDueDate,
@@ -218,6 +232,7 @@ class AdopterProfileController extends Controller
         $inactiveCount = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'inactive')->count();
         $blacklistedCount = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'blacklisted')->count();
         $restrictedCount = $blacklistedCount;
+        $awaitingKaponCount = $allGroupedAdopters->filter(fn($a) => $a->has_awaiting_kapon)->count();
         $totalApprovedApplications = AdoptionApplication::where('status', 'approved')->whereNotNull('documents_verified_at')->count();
 
         $totalMonthlyReports = PetHealthUpdate::where('health_status', '!=', 'deceased')->count();
@@ -233,6 +248,9 @@ class AdopterProfileController extends Controller
             $filteredAdopters = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'inactive');
         } elseif ($filter === 'blacklisted' || $filter === 'restricted') {
             $filteredAdopters = $allGroupedAdopters->filter(fn($a) => $a->status_code === 'blacklisted');
+        } elseif ($filter === 'awaiting_kapon' || $filter === 'kapon') {
+            $filter = 'awaiting_kapon';
+            $filteredAdopters = $allGroupedAdopters->filter(fn($a) => $a->has_awaiting_kapon);
         } else {
             $filter = 'active';
             $filteredAdopters = $allGroupedAdopters->filter(fn($a) => in_array($a->status_code, ['active', 'active_new']));
@@ -258,6 +276,7 @@ class AdopterProfileController extends Controller
             'inactiveCount',
             'blacklistedCount',
             'restrictedCount',
+            'awaitingKaponCount',
             'totalMonthlyReports',
             'totalVetLogsCount',
             'pendingVetLogsCount',
