@@ -288,5 +288,22 @@ class KaponSchedulingTest extends TestCase
         $neuteredOnlyResponse->assertStatus(200);
         $neuteredOnlyResponse->assertSee('Ana Completed');
         $neuteredOnlyResponse->assertDontSee('>Schedule Kapon<', false);
+
+        // Legacy adopted pet with is_neutered = false even if kapon_status defaulted to not_required must show Schedule Kapon
+        $adopterLegacy = $this->createAdopterUser();
+        $petLegacy = $this->createPet(['name' => 'Mikky', 'is_neutered' => false]);
+        $this->makeApplication([
+            'pet_id' => $petLegacy->id,
+            'user_id' => $adopterLegacy->id,
+            'applicant_name' => 'Legacy Adopter',
+            'applicant_email' => $adopterLegacy->email,
+            'kapon_status' => 'not_required',
+        ]);
+
+        $legacyResponse = $this->actingAs($admin)->get(route('adopters.index', ['search' => 'Legacy Adopter']));
+        $legacyResponse->assertStatus(200);
+        $legacyResponse->assertSee('Mikky');
+        $legacyResponse->assertSee('Kapon: Awaiting Schedule');
+        $legacyResponse->assertSee('>Schedule Kapon<', false);
     }
 }

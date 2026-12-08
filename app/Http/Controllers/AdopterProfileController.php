@@ -129,8 +129,9 @@ class AdopterProfileController extends Controller
                 if (
                     $app->status === 'approved'
                     && !empty($app->documents_verified_at)
-                    && !$pet?->is_neutered
-                    && in_array($kaponStatus, ['awaiting_schedule', ''], true)
+                    && $pet
+                    && !$pet->is_neutered
+                    && !in_array($kaponStatus, ['scheduled', 'completed'], true)
                 ) {
                     $app->is_awaiting_kapon = true;
                     $hasAwaitingKapon = true;
