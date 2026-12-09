@@ -513,13 +513,17 @@
                 @if(($vetStatus ?? 'all') !== 'all')
                     <input type="hidden" name="vet_status" value="{{ $vetStatus }}">
                 @endif
-                <select name="month" onchange="this.form.submit()" aria-label="Filter vaccination updates by month"
-                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
-                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
-                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
-                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
-                    @endforeach
-                </select>
+                <div class="relative inline-flex items-center shrink-0">
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <select name="month" onchange="this.form.submit()" aria-label="Filter vaccination updates by month"
+                            class="appearance-none !bg-none pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                        <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                        @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                            <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                        @endforeach
+                    </select>
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </div>
                 <div class="relative flex-1 md:w-80">
                     <input type="text" 
                            name="search" 
@@ -850,13 +854,17 @@
                 @if(($dedicationFilter ?? 'all') !== 'all')
                     <input type="hidden" name="dedication_filter" value="{{ $dedicationFilter }}">
                 @endif
-                <select name="month" onchange="this.form.submit()" aria-label="Filter pet dedications by month"
-                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
-                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
-                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
-                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
-                    @endforeach
-                </select>
+                <div class="relative inline-flex items-center shrink-0">
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <select name="month" onchange="this.form.submit()" aria-label="Filter pet dedications by month"
+                            class="appearance-none !bg-none pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                        <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                        @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                            <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                        @endforeach
+                    </select>
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </div>
                 <div class="relative flex-1 md:w-80">
                     <input type="text" 
                            name="search" 
@@ -1289,13 +1297,17 @@
                 @if(($kaponFilter ?? 'all') !== 'all')
                     <input type="hidden" name="kapon_filter" value="{{ $kaponFilter }}">
                 @endif
-                <select name="month" onchange="this.form.submit()" aria-label="Filter kapon queue by handover month"
-                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
-                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
-                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
-                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
-                    @endforeach
-                </select>
+                <div class="relative inline-flex items-center shrink-0">
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <select name="month" onchange="this.form.submit()" aria-label="Filter kapon queue by handover month"
+                            class="appearance-none !bg-none pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                        <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                        @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                            <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                        @endforeach
+                    </select>
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </div>
                 <div class="relative flex-1 sm:w-60 md:w-64">
                     <input type="text"
                            name="search"
@@ -1573,13 +1585,17 @@
                 @if(($species ?? 'all') !== 'all')
                     <input type="hidden" name="species" value="{{ $species }}">
                 @endif
-                <select name="month" onchange="this.form.submit()" aria-label="Filter monthly updates by month"
-                        class="px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
-                    @foreach(($availableMonths ?? []) as $mKey => $mLabel)
-                        <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
-                    @endforeach
-                    <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
-                </select>
+                <div class="relative inline-flex items-center shrink-0">
+                    <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    <select name="month" onchange="this.form.submit()" aria-label="Filter monthly updates by month"
+                            class="appearance-none !bg-none pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer">
+                        @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                            <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                        @endforeach
+                        <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                    </select>
+                    <svg class="w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </div>
                 <div class="relative flex-1 sm:w-64 md:w-72">
                     <input type="text" 
                            name="search" 
