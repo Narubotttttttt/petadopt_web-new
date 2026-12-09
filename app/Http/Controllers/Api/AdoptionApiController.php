@@ -1118,7 +1118,17 @@ class AdoptionApiController extends Controller
 
         $today = now()->startOfDay();
         $thirtyDaysAhead = $today->copy()->addDays(30)->endOfDay();
-        $logs = $pet->medicalLogs->sortByDesc('date');
+        $logs = $pet->medicalLogs
+            ->reject(fn ($l) => $l->is_external && $l->verification_status === 'rejected')
+            ->sort(function ($a, $b) {
+                $dateA = $a->date?->format('Y-m-d') ?? '';
+                $dateB = $b->date?->format('Y-m-d') ?? '';
+                if ($dateA !== $dateB) {
+                    return strcmp($dateB, $dateA);
+                }
+                return ($b->id ?? 0) <=> ($a->id ?? 0);
+            })
+            ->values();
         $verifiedLogs = $logs->filter(function ($l) {
             return !$l->is_external || $l->verification_status === 'verified';
         });

@@ -896,5 +896,71 @@ class MedicalLogTest extends TestCase
         $this->assertTrue($verifiedApp['vaccination_updated_by_adopter']);
         $this->assertSame('CDO Pet Care', $verifiedApp['latest_vaccination_clinic']);
     }
+
+    public function test_medical_passport_excludes_rejected_logs_and_sorts_latest_record_first(): void
+    {
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'email' => 'passport.order@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $pet = Pet::create(['name' => 'MikkyTest', 'type' => 'dog', 'status' => 'adopted']);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Passport Order',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+        ]);
+
+        $today = now()->toDateString();
+
+        // Older record today
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => $today,
+            'category' => 'surgery',
+            'vaccine_name' => 'Spay / Neuter (Kapon)',
+            'administered_by' => $this->staff->name,
+            'created_by' => $this->staff->id,
+        ]);
+
+        // Rejected external submission today (must be excluded)
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => $today,
+            'category' => 'vaccination',
+            'vaccine_name' => 'Blurred Upload',
+            'clinic_name' => 'Vet',
+            'administered_by' => 'Vet',
+            'is_external' => true,
+            'verification_status' => 'rejected',
+            'created_by' => $adopter->id,
+        ]);
+
+        // Latest verified vaccination update today (must appear FIRST at index 0)
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => $today,
+            'category' => 'vaccination',
+            'vaccine_name' => '5-in-1 (DHPP)',
+            'clinic_name' => 'PetVet Clinic',
+            'administered_by' => 'PetVet Clinic',
+            'is_external' => true,
+            'verification_status' => 'verified',
+            'verified_by' => $this->staff->id,
+            'verified_at' => now(),
+            'created_by' => $adopter->id,
+        ]);
+
+        $resp = $this->actingAs($adopter, 'sanctum')->getJson("/api/pets/{$pet->id}/medical-passport");
+        $resp->assertOk();
+
+        $records = $resp->json('passport.records');
+        $this->assertCount(2, $records);
+        $this->assertSame(2, $resp->json('passport.clinical_summary.total_records_count'));
+        $this->assertSame('5-in-1 (DHPP)', $records[0]['vaccine_name']);
+        $this->assertSame('Spay / Neuter (Kapon)', $records[1]['vaccine_name']);
+    }
 }
 
