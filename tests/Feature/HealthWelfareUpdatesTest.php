@@ -743,4 +743,68 @@ class HealthWelfareUpdatesTest extends TestCase
         $this->assertSame('neglect_confirmed', $neglectApp['deceased_review_decision']);
         $this->assertSame('Unsafe living conditions found.', $neglectApp['deceased_staff_remarks']);
     }
+
+    public function test_dedications_pill_counts_match_active_month_and_search_filters(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create(['role' => 'adopter', 'email_verified_at' => now()]);
+
+        $petNovNatural = Pet::create([
+            'name' => 'King',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'deceased',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        $petDecNeglect = Pet::create([
+            'name' => 'Joju',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'deceased',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        PetHealthUpdate::create([
+            'pet_id' => $petNovNatural->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/king_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Natural old age passing in Nov.',
+            'check_in_date' => '2026-11-20',
+            'status' => 'memorial_cleared',
+            'review_decision' => 'cleared_accidental',
+        ]);
+
+        PetHealthUpdate::create([
+            'pet_id' => $petDecNeglect->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/joju_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Neglect confirmed in Dec.',
+            'check_in_date' => '2026-12-09',
+            'status' => 'memorial_neglect',
+            'review_decision' => 'neglect_confirmed',
+        ]);
+
+        // December month filter should scope Natural to (0) and Neglect to (1) instead of all-time (1)
+        $decResp = $this->actingAs($staff)->get('/health-welfare-updates?tab=pet_dedications&month=2026-12');
+        $decResp->assertStatus(200);
+        $decResp->assertViewHas('totalDedicationsCount', 1);
+        $decResp->assertViewHas('clearedDeceasedCount', 0);
+        $decResp->assertViewHas('neglectDeceasedCount', 1);
+        $decResp->assertViewHas('allTimeDedicationsCount', 2);
+        $decResp->assertSeeText('All (1)');
+        $decResp->assertSeeText('Natural (0)');
+        $decResp->assertSeeText('Neglect (1)');
+
+        // Search filter should scope pill counts to the matching records
+        $searchResp = $this->actingAs($staff)->get('/health-welfare-updates?tab=pet_dedications&search=King');
+        $searchResp->assertStatus(200);
+        $searchResp->assertViewHas('totalDedicationsCount', 1);
+        $searchResp->assertViewHas('clearedDeceasedCount', 1);
+        $searchResp->assertViewHas('neglectDeceasedCount', 0);
+        $searchResp->assertSeeText('Natural (1)');
+        $searchResp->assertSeeText('Neglect (0)');
+    }
 }

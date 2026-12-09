@@ -165,6 +165,8 @@ class HealthWelfareUpdateController extends Controller
             });
         }
 
+        $vetStatsBase = clone $vetQuery;
+
         if ($vetStatus !== 'all') {
             $vetQuery->where('verification_status', $vetStatus);
         }
@@ -205,6 +207,8 @@ class HealthWelfareUpdateController extends Controller
             $this->applyMonthDateFilter($dedicationQuery, 'check_in_date', $monthStart, $monthEnd);
         }
 
+        $dedicationStatsBase = clone $dedicationQuery;
+
         if ($dedicationFilter === 'pending') {
             $dedicationQuery->where(function($q) {
                 $q->whereNull('review_decision')->orWhere('review_decision', 'pending');
@@ -242,9 +246,7 @@ class HealthWelfareUpdateController extends Controller
                 $q->whereNull('kapon_status')->orWhere('kapon_status', '!=', 'completed');
             });
 
-        $kaponQueueCount     = (clone $kaponBaseQuery)->count();
-        $kaponScheduledCount = (clone $kaponBaseQuery)->where('kapon_status', 'scheduled')->count();
-        $kaponAwaitingCount  = max(0, $kaponQueueCount - $kaponScheduledCount);
+        $allTimeKaponQueueCount = (clone $kaponBaseQuery)->count();
 
         $kaponQuery = clone $kaponBaseQuery;
         if ($monthStart && $monthEnd && $tab === 'kapon_queue') {
@@ -262,6 +264,12 @@ class HealthWelfareUpdateController extends Controller
                   });
             });
         }
+
+        $kaponStatsBase      = clone $kaponQuery;
+        $kaponQueueCount     = (clone $kaponStatsBase)->count();
+        $kaponScheduledCount = (clone $kaponStatsBase)->where('kapon_status', 'scheduled')->count();
+        $kaponAwaitingCount  = max(0, $kaponQueueCount - $kaponScheduledCount);
+
         if ($kaponFilter === 'awaiting') {
             $kaponQuery->where(function ($q) {
                 $q->whereNull('kapon_status')->orWhere('kapon_status', '!=', 'scheduled');
@@ -272,11 +280,13 @@ class HealthWelfareUpdateController extends Controller
 
         $kaponQueue = $kaponQuery->latest('documents_verified_at')->paginate(12, ['*'], 'kapon_page')->withQueryString();
 
-        // Vet Proofs KPI counts
-        $totalVetLogsCount     = MedicalLog::where('is_external', true)->count();
-        $pendingVetLogsCount   = MedicalLog::where('is_external', true)->where('verification_status', 'pending')->count();
-        $verifiedVetLogsCount  = MedicalLog::where('is_external', true)->where('verification_status', 'verified')->count();
-        $rejectedVetLogsCount  = MedicalLog::where('is_external', true)->where('verification_status', 'rejected')->count();
+        // Vet Proofs KPI counts (all-time for nav badges, scoped for active filter pills)
+        $allTimeVetLogsCount        = MedicalLog::where('is_external', true)->count();
+        $allTimePendingVetLogsCount = MedicalLog::where('is_external', true)->where('verification_status', 'pending')->count();
+        $totalVetLogsCount          = (clone $vetStatsBase)->count();
+        $pendingVetLogsCount        = (clone $vetStatsBase)->where('verification_status', 'pending')->count();
+        $verifiedVetLogsCount       = (clone $vetStatsBase)->where('verification_status', 'verified')->count();
+        $rejectedVetLogsCount       = (clone $vetStatsBase)->where('verification_status', 'rejected')->count();
 
         // Monthly Updates KPI statistics (living pets, scoped by selected month when active)
         $monthlyStatsBase = PetHealthUpdate::where('health_status', '!=', 'deceased');
@@ -290,14 +300,18 @@ class HealthWelfareUpdateController extends Controller
         $healthyReports      = (clone $monthlyStatsBase)->where('health_status', 'healthy')->count();
         $attentionReports    = (clone $monthlyStatsBase)->whereIn('health_status', ['minor_issue', 'under_treatment'])->count();
 
-        // Dedications & Memorials KPI statistics
-        $totalDedicationsCount      = PetHealthUpdate::where('health_status', 'deceased')->count();
-        $pendingDeceasedCount       = PetHealthUpdate::where('health_status', 'deceased')->where(function($q) {
+        // Dedications & Memorials KPI statistics (all-time for nav badges, scoped for active filter pills)
+        $allTimeDedicationsCount     = PetHealthUpdate::where('health_status', 'deceased')->count();
+        $allTimePendingDeceasedCount = PetHealthUpdate::where('health_status', 'deceased')->where(function($q) {
             $q->whereNull('review_decision')->orWhere('review_decision', 'pending');
         })->count();
-        $investigatingDeceasedCount = PetHealthUpdate::where('health_status', 'deceased')->where('review_decision', 'investigation_pending')->count();
-        $clearedDeceasedCount       = PetHealthUpdate::where('health_status', 'deceased')->where('review_decision', 'cleared_accidental')->count();
-        $neglectDeceasedCount       = PetHealthUpdate::where('health_status', 'deceased')->where('review_decision', 'neglect_confirmed')->count();
+        $totalDedicationsCount      = (clone $dedicationStatsBase)->count();
+        $pendingDeceasedCount       = (clone $dedicationStatsBase)->where(function($q) {
+            $q->whereNull('review_decision')->orWhere('review_decision', 'pending');
+        })->count();
+        $investigatingDeceasedCount = (clone $dedicationStatsBase)->where('review_decision', 'investigation_pending')->count();
+        $clearedDeceasedCount       = (clone $dedicationStatsBase)->where('review_decision', 'cleared_accidental')->count();
+        $neglectDeceasedCount       = (clone $dedicationStatsBase)->where('review_decision', 'neglect_confirmed')->count();
 
         $totalApprovedAdopters = AdoptionApplication::where('status', 'approved')->distinct('applicant_email')->count();
 
@@ -319,6 +333,11 @@ class HealthWelfareUpdateController extends Controller
             'missingSubmissions',
             'missingMonthlyCount',
             'allTimeReportsCount',
+            'allTimeVetLogsCount',
+            'allTimePendingVetLogsCount',
+            'allTimeDedicationsCount',
+            'allTimePendingDeceasedCount',
+            'allTimeKaponQueueCount',
             'vetStatus',
             'dedicationFilter',
             'kaponFilter',
