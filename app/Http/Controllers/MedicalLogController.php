@@ -368,6 +368,7 @@ class MedicalLogController extends Controller
         }
 
         $medicalLog->update($data);
+        $medicalLog->refresh();
 
         // Fulfill and clear prior open booster schedules for this pet & category that are now completed by this dose
         MedicalLog::where('pet_id', $data['pet_id'])
@@ -377,10 +378,13 @@ class MedicalLogController extends Controller
             ->whereDate('next_due_date', '<=', $data['date'])
             ->update(['next_due_date' => null]);
 
-        $this->notifyAdoptersOfMedicalLog($medicalLog, $data['category']);
+        $milestoneResult = $this->notifyAdoptersOfMedicalLog($medicalLog, $data['category']);
 
         $petName = $medicalLog->pet->name ?? ('Pet no. ' . $medicalLog->pet_id);
-        session()->flash('success', "Medical log entry updated for {$petName}.");
+        $milestoneNote = ($milestoneResult && $milestoneResult['sent'] > 0)
+            ? ' (' . (\App\Services\MedicalReminderService::TARGET_DAYS[$milestoneResult['days']] ?? 'milestone') . ' push reminder sent)'
+            : '';
+        session()->flash('success', "Medical log entry updated for {$petName}{$milestoneNote}.");
 
         if ($request->filled('redirect_to')) {
             return redirect($request->input('redirect_to'));
@@ -389,8 +393,13 @@ class MedicalLogController extends Controller
         return redirect()->route('medical-logs.index');
     }
 
-    private function notifyAdoptersOfMedicalLog(MedicalLog $log, string $category): void
+    private function notifyAdoptersOfMedicalLog(MedicalLog $log, string $category): ?array
     {
+        $milestoneResult = \App\Services\MedicalReminderService::dispatchMilestoneIfMatching($log);
+        if ($milestoneResult !== null && $milestoneResult['sent'] > 0) {
+            return $milestoneResult;
+        }
+
         $pet = $log->pet;
         $petName = ($pet && !empty($pet->name)) ? $pet->name : ('Pet no. ' . $log->pet_id);
         $categoryLabel = ucfirst(str_replace('_', ' ', $category));
@@ -449,6 +458,8 @@ class MedicalLogController extends Controller
                 ]
             );
         }
+
+        return null;
     }
 
     public function verify(Request $request, MedicalLog $medicalLog): RedirectResponse

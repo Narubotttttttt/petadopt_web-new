@@ -516,7 +516,7 @@
                         >
 
                         <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            The shelter does not monitor or track this date. If set, an automatic push notification will be sent to the adopter 1 month prior to this date.
+                            Automatic push notifications are sent 30 days, 7 days, 3 days before, and on the due date, or immediately on Save when set to one of those dates.
                         </p>
                     </div>
 

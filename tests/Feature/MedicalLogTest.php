@@ -765,5 +765,78 @@ class MedicalLogTest extends TestCase
         $novResp->assertSee('Showing 1 Total Record in November 2026');
         $novResp->assertDontSee('Dec Dewormer');
     }
+
+    public function test_editing_next_due_date_to_reminder_milestone_immediately_dispatches_push_notification(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://oauth2.googleapis.com/*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'mock_token', 'expires_in' => 3600]),
+            'https://fcm.googleapis.com/*'    => \Illuminate\Support\Facades\Http::response(['name' => 'projects/mock/messages/456']),
+        ]);
+
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'email' => 'reminder.demo@example.com',
+            'fcm_token' => 'demo_fcm_token_123',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create(['name' => 'Yoshi', 'type' => 'dog', 'status' => 'adopted']);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Reminder Demo Adopter',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+        ]);
+
+        $log = MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => now()->subMonths(6)->toDateString(),
+            'category' => 'vaccination',
+            'vaccine_name' => 'Anti-Rabies',
+            'next_due_date' => now()->addMonths(6)->toDateString(),
+            'administered_by' => $this->staff->name,
+            'created_by' => $this->staff->id,
+        ]);
+
+        // Test 0-day (Due Today) edit triggers instant milestone reminder
+        $todayStr = now()->toDateString();
+        $respToday = $this->actingAs($this->staff)->put(route('medical-logs.update', $log), [
+            'pet_id' => $pet->id,
+            'date' => $log->date->format('Y-m-d'),
+            'category' => 'vaccination',
+            'vaccine_name' => 'Anti-Rabies',
+            'next_due_date' => $todayStr,
+        ]);
+        $respToday->assertRedirect(route('medical-logs.index'));
+        $respToday->assertSessionHas('success', 'Medical log entry updated for Yoshi (today push reminder sent).');
+
+        // Test 3-day milestone via MedicalReminderService
+        $log->update(['next_due_date' => now()->addDays(3)->toDateString()]);
+        $match3 = \App\Services\MedicalReminderService::dispatchMilestoneIfMatching($log->fresh());
+        $this->assertNotNull($match3);
+        $this->assertSame(3, $match3['days']);
+        $this->assertSame(1, $match3['sent']);
+
+        // Test 7-day & 30-day milestone payloads
+        $log->update(['next_due_date' => now()->addDays(7)->toDateString()]);
+        $this->assertSame(7, \App\Services\MedicalReminderService::resolveMilestoneDays($log->fresh()));
+        $payload7 = \App\Services\MedicalReminderService::buildMilestonePayload($log->fresh(), 7);
+        $this->assertSame('Upcoming Vaccine Booster: Yoshi', $payload7['title']);
+
+        $log->update(['next_due_date' => now()->addDays(30)->toDateString()]);
+        $this->assertSame(30, \App\Services\MedicalReminderService::resolveMilestoneDays($log->fresh()));
+        $payload30 = \App\Services\MedicalReminderService::buildMilestonePayload($log->fresh(), 30);
+        $this->assertSame('Vaccination Advisory: Yoshi', $payload30['title']);
+
+        \Illuminate\Support\Facades\Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), 'fcm.googleapis.com')) {
+                return false;
+            }
+            $data = $request->data();
+            return ($data['message']['notification']['title'] ?? '') === 'Vaccine Booster Due Today: Yoshi'
+                && ($data['message']['data']['days_left'] ?? '') === '0';
+        });
+    }
 }
 
