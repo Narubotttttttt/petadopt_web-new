@@ -520,16 +520,34 @@ class AdoptionApiController extends Controller
         $monthStart = now()->startOfMonth()->toDateString();
         $monthEnd = now()->endOfMonth()->toDateString();
         $currentMonthLabel = now()->format('F Y');
-        $routineUpdatesByApp = \App\Models\PetHealthUpdate::where('user_id', $user->id)
-            ->where('health_status', '!=', 'deceased')
+        $adopterProfile = \App\Models\AdoptersProfile::where('email', $user->email)->first();
+
+        $rawApps = AdoptionApplication::with('pet', 'staff')
+            ->where('applicant_email', $user->email)
+            ->get();
+        $appIds = $rawApps->pluck('id')->all();
+
+        $allUpdates = \App\Models\PetHealthUpdate::where(function ($q) use ($user, $appIds) {
+                $q->where('user_id', $user->id);
+                if (!empty($appIds)) {
+                    $q->orWhereIn('adoption_application_id', $appIds);
+                }
+            })
             ->orderByDesc('check_in_date')
             ->orderByDesc('created_at')
-            ->get()
-            ->groupBy('adoption_application_id');
+            ->get();
 
-        $applications = AdoptionApplication::with('pet', 'staff')
-            ->where('applicant_email', $user->email)
-            ->get()
+        $routineUpdatesByApp = $allUpdates
+            ->where('health_status', '!=', 'deceased')
+            ->groupBy('adoption_application_id');
+        $deceasedUpdatesByApp = $allUpdates
+            ->where('health_status', 'deceased')
+            ->groupBy('adoption_application_id');
+        $deceasedUpdatesByPet = $allUpdates
+            ->where('health_status', 'deceased')
+            ->groupBy('pet_id');
+
+        $applications = $rawApps
             ->sortBy([
                 function ($app) {
                     $isPetAdopted = $app->pet && $app->pet->status === 'adopted';
@@ -556,7 +574,7 @@ class AdoptionApiController extends Controller
                 ['created_at', 'desc'],
             ])
             ->values()
-            ->map(function ($app) use ($rootUrl, $routineUpdatesByApp, $monthStart, $monthEnd, $currentMonthLabel) {
+            ->map(function ($app) use ($rootUrl, $routineUpdatesByApp, $deceasedUpdatesByApp, $deceasedUpdatesByPet, $adopterProfile, $monthStart, $monthEnd, $currentMonthLabel) {
                 $pet = $app->pet;
                 $photoUrl = null;
                 if ($pet && $pet->photo_path) {
@@ -597,6 +615,11 @@ class AdoptionApiController extends Controller
 
                 $sigUrl = $app->signature_path ? (str_starts_with($app->signature_path, 'http') ? $app->signature_path : $rootUrl . '/storage/' . ltrim($app->signature_path, '/')) : null;
                 $staffSigUrl = $app->staff_signature_url;
+
+                $deceasedUpdate = $deceasedUpdatesByApp->get($app->id)?->first();
+                if (! $deceasedUpdate && $pet && ($isApproved || $pet->status === 'deceased') && ! $isReturned) {
+                    $deceasedUpdate = $deceasedUpdatesByPet->get($pet->id)?->first();
+                }
 
                 $appRoutineUpdates = $routineUpdatesByApp->get($app->id, collect());
                 $latestMonthlyUpdate = $appRoutineUpdates->first();
@@ -643,7 +666,14 @@ class AdoptionApiController extends Controller
                     'isArchived'       => $isArchived,
                     'is_archived_due_to_adoption' => (bool)$app->is_archived_due_to_adoption,
                     'pet_status'       => $pet?->status,
-                    'is_deceased'      => ($pet?->status === 'deceased'),
+                    'is_deceased'      => ($pet?->status === 'deceased') || ($deceasedUpdate !== null),
+                    'deceased_report_id'       => $deceasedUpdate?->id,
+                    'deceased_report_status'   => $deceasedUpdate?->status,
+                    'deceased_review_decision' => $deceasedUpdate?->review_decision,
+                    'deceased_staff_remarks'   => $deceasedUpdate?->staff_remarks,
+                    'deceased_reviewed_at'     => $deceasedUpdate?->reviewed_at ? $deceasedUpdate->reviewed_at->format('M d, Y h:i A') : null,
+                    'deceased_reviewed_iso'    => $deceasedUpdate?->reviewed_at ? $deceasedUpdate->reviewed_at->toIso8601String() : null,
+                    'adopter_account_status'   => $adopterProfile?->status,
                     'scheduledAt'      => ($isApproved && $app->scheduled_at) ? $app->scheduled_at->format('l, M d, Y') : null,
                     'scheduledRaw'     => ($isApproved && $app->scheduled_at) ? $app->scheduled_at->format('Y-m-d H:i:s') : null,
                     'eventLocation'    => $isApproved ? $app->event_location : null,

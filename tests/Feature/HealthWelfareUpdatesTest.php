@@ -651,4 +651,69 @@ class HealthWelfareUpdatesTest extends TestCase
         $this->assertSame(now()->format('M d, Y'), $afterApp['current_month_update_date']);
         $this->assertSame(2, $afterApp['monthly_updates_count']);
     }
+
+    public function test_mobile_api_exposes_deceased_review_decisions_for_home_visit_and_neglect(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Adopter Deceased Test',
+            'email' => 'deceased.notif@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Kobe',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'deceased',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        $app = \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Adopter Deceased Test',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+            'approved_at' => now()->subMonths(2),
+            'documents_verified_at' => now()->subMonths(2),
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        $update = PetHealthUpdate::create([
+            'adoption_application_id' => $app->id,
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/kobe_memorial.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Passed suddenly.',
+            'check_in_date' => now()->toDateString(),
+            'status' => 'memorial_investigating',
+            'review_decision' => 'investigation_pending',
+            'staff_remarks' => 'Need to visit home this week.',
+            'reviewed_by' => $staff->id,
+            'reviewed_at' => now(),
+        ]);
+
+        $visitResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $visitResp->assertOk();
+        $visitApp = collect($visitResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertTrue($visitApp['is_deceased']);
+        $this->assertSame('investigation_pending', $visitApp['deceased_review_decision']);
+        $this->assertSame('Need to visit home this week.', $visitApp['deceased_staff_remarks']);
+        $this->assertNotEmpty($visitApp['deceased_reviewed_at']);
+
+        $update->update([
+            'status' => 'memorial_neglect',
+            'review_decision' => 'neglect_confirmed',
+            'staff_remarks' => 'Unsafe living conditions found.',
+        ]);
+
+        $neglectResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $neglectResp->assertOk();
+        $neglectApp = collect($neglectResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertSame('neglect_confirmed', $neglectApp['deceased_review_decision']);
+        $this->assertSame('Unsafe living conditions found.', $neglectApp['deceased_staff_remarks']);
+    }
 }
