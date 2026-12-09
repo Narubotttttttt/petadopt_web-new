@@ -624,7 +624,7 @@
                             <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/[0.04] text-slate-400 flex items-center justify-center mx-auto">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
                             </div>
-                            <p class="font-bold text-xs text-slate-700 dark:text-slate-300">No Patient Selected</p>
+                            <p class="font-bold text-xs text-slate-700 dark:text-slate-300">No Pet Selected</p>
                             <p class="text-[11px] max-w-xs mx-auto">Select a pet in the form to view their clinical background, vaccination status, and previous shelter doses.</p>
                         </div>
                     </template>
