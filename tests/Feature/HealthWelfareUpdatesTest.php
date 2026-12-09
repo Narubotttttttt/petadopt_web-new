@@ -650,6 +650,33 @@ class HealthWelfareUpdatesTest extends TestCase
         $this->assertSame('recovering', $afterApp['current_month_update_status']);
         $this->assertSame(now()->format('M d, Y'), $afterApp['current_month_update_date']);
         $this->assertSame(2, $afterApp['monthly_updates_count']);
+        $this->assertFalse($afterApp['adopted_this_month']);
+
+        // Same-month finalized adoption should defer first required monthly update to next month
+        $petThisMonth = Pet::create([
+            'name' => 'JojuTest',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+        $sameMonthApp = \App\Models\AdoptionApplication::create([
+            'pet_id' => $petThisMonth->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Mobile Adopter',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+            'approved_at' => now(),
+            'documents_verified_at' => now(),
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        $sameMonthResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $sameMonthResp->assertOk();
+        $sameMonthData = collect($sameMonthResp->json('data'))->firstWhere('id', $sameMonthApp->id);
+        $this->assertTrue($sameMonthData['adopted_this_month']);
+        $this->assertFalse($sameMonthData['monthly_update_due_this_month']);
+        $this->assertSame(now()->startOfMonth()->addMonth()->format('F Y'), $sameMonthData['first_monthly_update_month_label']);
     }
 
     public function test_mobile_api_exposes_deceased_review_decisions_for_home_visit_and_neglect(): void

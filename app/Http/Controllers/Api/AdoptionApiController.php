@@ -631,6 +631,11 @@ class AdoptionApiController extends Controller
                 }
 
                 $appRoutineUpdates = $routineUpdatesByApp->get($app->id, collect());
+                $adoptedAtRef = $app->documents_verified_at ?? $app->approved_at ?? $app->signed_at ?? $app->created_at;
+                $adoptedThisMonth = $isFinalizedActive && $adoptedAtRef && $adoptedAtRef->copy()->toDateString() >= $monthStart;
+                $firstMonthlyUpdateMonthLabel = $adoptedAtRef
+                    ? $adoptedAtRef->copy()->startOfMonth()->addMonth()->format('F Y')
+                    : now()->startOfMonth()->addMonth()->format('F Y');
 
                 $petMedicalLogs = $medicalLogsByPet->get($app->pet_id, collect());
                 $extVaccinationLogs = $petMedicalLogs
@@ -756,6 +761,9 @@ class AdoptionApiController extends Controller
                     'kapon_attending_vet' => $app->kapon_attending_vet,
                     'is_neutered'         => (bool) ($pet?->is_neutered || $app->kapon_status === 'completed' || $app->kapon_status === 'not_required'),
                     'current_month_label'                 => $currentMonthLabel,
+                    'adopted_this_month'                  => $adoptedThisMonth,
+                    'first_monthly_update_month_label'    => $firstMonthlyUpdateMonthLabel,
+                    'monthly_update_due_this_month'       => $isFinalizedActive && ! $adoptedThisMonth && ($currentMonthUpdate === null),
                     'monthly_update_submitted_this_month' => $currentMonthUpdate !== null,
                     'current_month_update_date'           => $currentMonthUpdate?->check_in_date?->format('M d, Y'),
                     'current_month_update_status'         => $currentMonthUpdate?->health_status,
