@@ -18,19 +18,77 @@ class MedicalLogController extends Controller
     {
         $q = request()->input('q');
         $filter = request()->input('filter', 'all');
+        $rawMonth = trim((string) request()->input('month', 'all'));
 
-        // Official Clinical Registry query: Only include internal shelter logs or verified external records
-        $query = MedicalLog::with(['pet.medicalLogs' => function ($q) {
-            $q->latest('date');
-        }, 'creator', 'verifier'])
-        ->where(function ($w) {
+        $selectedMonth = 'all';
+        $monthStart = null;
+        $monthEnd = null;
+        $selectedMonthLabel = 'All Months';
+
+        if ($rawMonth !== '' && $rawMonth !== 'all' && preg_match('/^\d{4}-\d{2}$/', $rawMonth)) {
+            try {
+                $monthStart = Carbon::createFromFormat('Y-m', $rawMonth)->startOfMonth();
+                $monthEnd = $monthStart->copy()->endOfMonth();
+                $selectedMonth = $monthStart->format('Y-m');
+                $selectedMonthLabel = $monthStart->format('F Y');
+            } catch (\Throwable $e) {
+                $selectedMonth = 'all';
+            }
+        }
+
+        // Official Clinical Registry base scope: internal shelter logs or verified external records
+        $officialScope = function ($w) {
             $w->where('is_external', false)
               ->orWhereNull('is_external')
               ->orWhere(function ($ext) {
                   $ext->where('is_external', true)
                       ->where('verification_status', 'verified');
               });
-        });
+        };
+
+        $applyMonthScope = function ($targetQuery) use ($monthStart, $monthEnd) {
+            if (! $monthStart || ! $monthEnd) {
+                return;
+            }
+            $startDate = $monthStart->toDateString();
+            $endDate = $monthEnd->toDateString();
+            $targetQuery->where(function ($mq) use ($startDate, $endDate, $monthStart, $monthEnd) {
+                $mq->whereBetween('date', [$startDate, $endDate])
+                   ->orWhere(function ($fallback) use ($monthStart, $monthEnd) {
+                       $fallback->whereNull('date')
+                                ->whereBetween('created_at', [$monthStart, $monthEnd]);
+                   });
+            });
+        };
+
+        // Build month dropdown choices from actual recorded official medical logs
+        $availableMonths = [];
+        $earliestDateStr = MedicalLog::where($officialScope)->min('date');
+        $cursor = now()->startOfMonth();
+        $earliestMonth = $earliestDateStr ? Carbon::parse($earliestDateStr)->startOfMonth() : $cursor->copy();
+        if ($earliestMonth->greaterThan($cursor)) {
+            $earliestMonth = $cursor->copy();
+        }
+        $minFloor = $cursor->copy()->subMonths(23);
+        if ($earliestMonth->lessThan($minFloor)) {
+            $earliestMonth = $minFloor;
+        }
+        while ($cursor->greaterThanOrEqualTo($earliestMonth)) {
+            $availableMonths[$cursor->format('Y-m')] = $cursor->format('F Y');
+            $cursor->subMonth();
+        }
+        if ($monthStart && ! isset($availableMonths[$selectedMonth])) {
+            $availableMonths[$selectedMonth] = $selectedMonthLabel;
+            krsort($availableMonths);
+        }
+
+        // Official Clinical Registry query
+        $query = MedicalLog::with(['pet.medicalLogs' => function ($q) {
+            $q->latest('date');
+        }, 'creator', 'verifier'])
+        ->where($officialScope);
+
+        $applyMonthScope($query);
 
         if ($q) {
             $query->where(function ($b) use ($q) {
@@ -47,16 +105,10 @@ class MedicalLogController extends Controller
             });
         }
 
-        // Official counts (internal shelter records or verified external records only)
-        $officialLogsCount = function (?string $category = null) {
-            $q = MedicalLog::where(function ($w) {
-                $w->where('is_external', false)
-                  ->orWhereNull('is_external')
-                  ->orWhere(function ($ext) {
-                      $ext->where('is_external', true)
-                          ->where('verification_status', 'verified');
-                  });
-            });
+        // Official counts (scoped to selected month when a month is chosen)
+        $officialLogsCount = function (?string $category = null) use ($officialScope, $applyMonthScope) {
+            $q = MedicalLog::where($officialScope);
+            $applyMonthScope($q);
             if ($category) {
                 $q->where('category', $category);
             }
@@ -76,7 +128,13 @@ class MedicalLogController extends Controller
             $query->where('category', 'deworming');
         }
 
-        $logs = $query->latest('date')->paginate(15)->withQueryString();
+        $monthGroupCounts = (clone $query)
+            ->get(['date', 'created_at'])
+            ->groupBy(fn ($item) => $item->date ? $item->date->format('Y-m') : ($item->created_at?->format('Y-m') ?? 'unknown'))
+            ->map->count()
+            ->all();
+
+        $logs = $query->orderByDesc('date')->orderByDesc('id')->paginate(15)->withQueryString();
 
         $pets = Pet::with(['medicalLogs' => function ($q) {
             $q->latest('date')->take(5);
@@ -87,6 +145,10 @@ class MedicalLogController extends Controller
             'pets' => $pets,
             'q' => $q,
             'filter' => $filter,
+            'selectedMonth' => $selectedMonth,
+            'selectedMonthLabel' => $selectedMonthLabel,
+            'availableMonths' => $availableMonths,
+            'monthGroupCounts' => $monthGroupCounts,
             'totalLogsCount' => $totalLogsCount,
             'vaccineCount' => $vaccineCount,
             'dewormingCount' => $dewormingCount,

@@ -6,11 +6,22 @@
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Medical Logs</h1>
             </div>
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-                <form method="GET" action="{{ route('medical-logs.index') }}" class="flex items-center gap-2 w-full sm:w-auto">
+                <form method="GET" action="{{ route('medical-logs.index') }}" class="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
                     @if(request('filter') && request('filter') !== 'all')
                         <input type="hidden" name="filter" value="{{ request('filter') }}" />
                     @endif
-                    <div class="relative flex-1 sm:w-64">
+                    <div class="relative inline-flex items-center shrink-0">
+                        <svg class="w-4 h-4 text-slate-400 dark:text-slate-400 pointer-events-none absolute left-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <select name="month" onchange="this.form.submit()" aria-label="Filter medical logs by month"
+                                class="appearance-none !bg-none pl-9 pr-9 py-2.5 text-xs sm:text-sm bg-white dark:bg-[#0C0D13] border border-slate-200 dark:border-white/[0.12] text-slate-700 dark:text-slate-100 rounded-xl focus:border-[#199CA4] focus:ring-2 focus:ring-[#199CA4]/20 font-semibold cursor-pointer shadow-2xs">
+                            <option value="all" {{ ($selectedMonth ?? 'all') === 'all' ? 'selected' : '' }}>All Months</option>
+                            @foreach(($availableMonths ?? []) as $mKey => $mLabel)
+                                <option value="{{ $mKey }}" {{ ($selectedMonth ?? 'all') === $mKey ? 'selected' : '' }}>{{ $mLabel }}</option>
+                            @endforeach
+                        </select>
+                        <svg class="w-4 h-4 text-slate-500 dark:text-slate-300 pointer-events-none absolute right-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                    <div class="relative flex-1 sm:w-56">
                         <input 
                             name="q" 
                             value="{{ old('q', request('q')) }}" 
@@ -19,7 +30,7 @@
                         />
                         <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                         @if(request('q'))
-                            <a href="{{ route('medical-logs.index', ['filter' => request('filter', 'all')]) }}" title="Clear search" class="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                            <a href="{{ route('medical-logs.index', ['filter' => request('filter', 'all'), 'month' => $selectedMonth ?? 'all']) }}" title="Clear search" class="absolute right-2.5 top-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                             </a>
                         @endif
@@ -95,10 +106,10 @@
                 </div>
                 <div class="flex items-center gap-2 text-xs font-semibold">
                     <span class="text-[11px] text-slate-600 dark:text-slate-300 font-extrabold bg-slate-100 dark:bg-white/[0.06] px-3 py-1 rounded-full border border-slate-200 dark:border-white/[0.08]">
-                        Showing {{ $logs->total() }} {{ $filter === 'vaccination' ? 'Vaccination' : ($filter === 'deworming' ? 'Deworming' : 'Total') }} {{ Str::plural('Record', $logs->total()) }}
+                        Showing {{ $logs->total() }} {{ $filter === 'vaccination' ? 'Vaccination' : ($filter === 'deworming' ? 'Deworming' : 'Total') }} {{ Str::plural('Record', $logs->total()) }}{{ ($selectedMonth ?? 'all') !== 'all' ? ' in ' . $selectedMonthLabel : '' }}
                     </span>
-                    @if($filter !== 'all')
-                        <a href="{{ route('medical-logs.index', array_merge(request()->except('filter', 'page'), ['filter' => 'all'])) }}" class="text-[11px] font-bold text-[#199CA4] dark:text-[#41C1CB] hover:underline ms-1">
+                    @if($filter !== 'all' || ($selectedMonth ?? 'all') !== 'all')
+                        <a href="{{ route('medical-logs.index', array_filter(['q' => request('q')])) }}" class="text-[11px] font-bold text-[#199CA4] dark:text-[#41C1CB] hover:underline ms-1">
                             Reset filter
                         </a>
                     @endif
@@ -107,7 +118,20 @@
 
             {{-- 1. Mobile Feed Presentation (< md screens) --}}
             <div class="block md:hidden divide-y divide-slate-100 dark:divide-white/[0.06]">
+                @php $mobileCurrentMonthKey = null; @endphp
                 @forelse($logs as $log)
+                    @php
+                        $logMonthKey = $log->date ? $log->date->format('Y-m') : ($log->created_at?->format('Y-m') ?? 'unknown');
+                        $logMonthLabel = $log->date ? $log->date->format('F Y') : ($log->created_at?->format('F Y') ?? 'Undated');
+                        $logMonthTotal = $monthGroupCounts[$logMonthKey] ?? 0;
+                    @endphp
+                    @if($logMonthKey !== $mobileCurrentMonthKey)
+                        @php $mobileCurrentMonthKey = $logMonthKey; @endphp
+                        <div class="px-4 py-2 bg-slate-50/90 dark:bg-[#171923] flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">{{ $logMonthLabel }}</span>
+                            <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400">{{ $logMonthTotal }} {{ Str::plural('record', $logMonthTotal) }}</span>
+                        </div>
+                    @endif
                     @php
                         if ($log->category === 'vaccination') {
                             $badgeStyle = 'bg-[#199CA4]/10 dark:bg-[#199CA4]/15 text-[#15838B] dark:text-[#41C1CB] border-[#199CA4]/25';
@@ -221,7 +245,28 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                        @php $desktopCurrentMonthKey = null; @endphp
                         @forelse($logs as $log)
+                            @php
+                                $logMonthKey = $log->date ? $log->date->format('Y-m') : ($log->created_at?->format('Y-m') ?? 'unknown');
+                                $logMonthLabel = $log->date ? $log->date->format('F Y') : ($log->created_at?->format('F Y') ?? 'Undated');
+                                $logMonthTotal = $monthGroupCounts[$logMonthKey] ?? 0;
+                            @endphp
+                            @if($logMonthKey !== $desktopCurrentMonthKey)
+                                @php $desktopCurrentMonthKey = $logMonthKey; @endphp
+                                <tr class="bg-slate-50/90 dark:bg-[#171923]/80">
+                                    <td colspan="5" class="px-6 py-2">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                                {{ $logMonthLabel }}
+                                            </span>
+                                            <span class="text-[10px] font-bold text-slate-500 dark:text-slate-400 bg-white dark:bg-[#12141C] px-2 py-0.5 rounded-full border border-slate-200/80 dark:border-white/[0.08]">
+                                                {{ $logMonthTotal }} {{ Str::plural('record', $logMonthTotal) }}
+                                            </span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endif
                             @php
                                 if ($log->category === 'vaccination') {
                                     $badgeStyle = 'bg-[#199CA4]/10 dark:bg-[#199CA4]/15 text-[#15838B] dark:text-[#41C1CB] border-[#199CA4]/25';

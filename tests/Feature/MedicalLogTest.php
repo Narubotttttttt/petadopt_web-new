@@ -729,5 +729,41 @@ class MedicalLogTest extends TestCase
         $this->assertSame('Junar Abcede', $logItem['verifier_name']);
         $this->assertSame('Admin', $logItem['verifier_role']);
     }
+
+    public function test_medical_logs_are_grouped_and_filterable_by_month(): void
+    {
+        $pet = Pet::create(['name' => 'Mocha', 'type' => 'cat', 'status' => 'available']);
+
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-11-10',
+            'category' => 'vaccination',
+            'vaccine_name' => 'Nov Rabies',
+            'administered_by' => $this->staff->name,
+            'created_by' => $this->staff->id,
+        ]);
+
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => '2026-12-05',
+            'category' => 'deworming',
+            'vaccine_name' => 'Dec Dewormer',
+            'administered_by' => $this->staff->name,
+            'created_by' => $this->staff->id,
+        ]);
+
+        $allResp = $this->actingAs($this->staff)->get(route('medical-logs.index'));
+        $allResp->assertOk();
+        $allResp->assertSee('December 2026');
+        $allResp->assertSee('November 2026');
+        $allResp->assertSee('Nov Rabies');
+        $allResp->assertSee('Dec Dewormer');
+
+        $novResp = $this->actingAs($this->staff)->get(route('medical-logs.index', ['month' => '2026-11']));
+        $novResp->assertOk();
+        $novResp->assertSee('Nov Rabies');
+        $novResp->assertSee('Showing 1 Total Record in November 2026');
+        $novResp->assertDontSee('Dec Dewormer');
+    }
 }
 
