@@ -347,6 +347,9 @@
                                         'clinic_name' => $m->clinic_name,
                                         'proof_photo_url' => $m->proof_photo_url,
                                         'verification_status' => $m->verification_status ?? 'verified',
+                                        'verifier_name' => $m->verifier?->name,
+                                        'verifier_role' => $m->verifier ? ucfirst($m->verifier->role ?? 'Staff') : null,
+                                        'verified_at' => $m->verified_at?->format('M d, Y'),
                                         'notes' => $m->notes,
                                     ];
                                 })->values()->toArray() : [];
@@ -647,7 +650,10 @@
                                         <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" x-text="log.date"></span>
                                     </div>
                                     <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 flex-wrap gap-2">
-                                        <span x-show="log.administered_by" class="font-semibold text-slate-700 dark:text-slate-300" x-text="'Administered by: ' + log.administered_by"></span>
+                                        <div class="flex items-center flex-wrap gap-x-3 gap-y-0.5">
+                                            <span x-show="log.administered_by" class="font-semibold text-slate-700 dark:text-slate-300" x-text="'Administered by: ' + log.administered_by"></span>
+                                            <span x-show="log.is_external && log.verification_status === 'verified' && log.verifier_name" class="font-semibold text-emerald-700 dark:text-emerald-400" x-text="'Verified by: ' + log.verifier_name + (log.verifier_role ? ' (' + log.verifier_role + ')' : '')"></span>
+                                        </div>
                                         <span x-show="log.next_due_date" class="font-semibold text-amber-700 dark:text-amber-400" x-text="'Next Due: ' + log.next_due_date"></span>
                                     </div>
                                     <p x-show="log.notes" class="text-xs text-slate-600 dark:text-slate-300 mt-1.5 bg-white dark:bg-[#0C0D13] p-2 rounded-lg border border-slate-200/80 dark:border-white/[0.06]" x-text="log.notes"></p>

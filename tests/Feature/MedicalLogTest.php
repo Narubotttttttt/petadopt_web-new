@@ -686,5 +686,48 @@ class MedicalLogTest extends TestCase
         $this->assertSame('Broadline (Feline Spot-on)', $dewormLog->vaccine_name);
         $this->assertSame($dewormDue, $dewormLog->next_due_date->format('Y-m-d'));
     }
+
+    public function test_verified_external_vaccination_displays_both_clinic_and_verifier_in_logs_and_passport(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Junar Abcede', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create(['role' => 'adopter', 'name' => 'Elena Adopter', 'email' => 'elena.ext@example.com', 'email_verified_at' => now()]);
+        $pet = Pet::create(['name' => 'Biscuit', 'type' => 'dog', 'status' => 'adopted']);
+
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Elena Adopter',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+        ]);
+
+        MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => now()->toDateString(),
+            'category' => 'vaccination',
+            'vaccine_name' => 'Anti-Rabies',
+            'administered_by' => 'Xavier Vet Clinic (Dr. Reyes)',
+            'clinic_name' => 'Xavier Vet Clinic',
+            'is_external' => true,
+            'verification_status' => 'verified',
+            'verified_by' => $admin->id,
+            'verified_at' => now(),
+            'created_by' => $adopter->id,
+        ]);
+
+        $logsResponse = $this->actingAs($admin)->get(route('medical-logs.index'));
+        $logsResponse->assertOk();
+        $logsResponse->assertSee('Xavier Vet Clinic (Dr. Reyes)');
+        $logsResponse->assertSee('Licensed Veterinarian');
+        $logsResponse->assertSee('Verified by Junar Abcede (Admin)');
+
+        $passportResponse = $this->actingAs($adopter, 'sanctum')->getJson("/api/pets/{$pet->id}/medical-passport");
+        $passportResponse->assertOk();
+        $logItem = collect($passportResponse->json('passport.records'))->first();
+        $this->assertNotNull($logItem);
+        $this->assertSame('Xavier Vet Clinic', $logItem['clinic_name']);
+        $this->assertSame('Junar Abcede', $logItem['verifier_name']);
+        $this->assertSame('Admin', $logItem['verifier_role']);
+    }
 }
 

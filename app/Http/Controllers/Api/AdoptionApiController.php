@@ -1010,7 +1010,7 @@ class AdoptionApiController extends Controller
     public function petMedicalPassport(Request $request, $id): JsonResponse
     {
         $user = $request->user();
-        $pet = Pet::with(['medicalLogs.creator'])->findOrFail($id);
+        $pet = Pet::with(['medicalLogs.creator', 'medicalLogs.verifier'])->findOrFail($id);
 
         $isStaff = in_array($user->role, ['admin', 'staff']);
         $application = AdoptionApplication::where('pet_id', $pet->id)
@@ -1096,11 +1096,14 @@ class AdoptionApiController extends Controller
                 'next_due_date'      => $log->next_due_date?->format('Y-m-d'),
                 'next_due_formatted' => $log->next_due_date?->format('M d, Y'),
                 'administered_by'    => $log->administered_by ?: ($log->creator?->name ?? 'CAWS Veterinary Officer'),
-                'is_external'        => (bool) $log->is_external,
-                'clinic_name'        => $log->clinic_name,
-                'proof_photo_url'    => $log->proof_photo_url,
-                'verification_status'=> $log->verification_status ?? 'verified',
-                'is_overdue'         => $isOverdue,
+                'is_external'          => (bool) $log->is_external,
+                'clinic_name'          => $log->clinic_name,
+                'proof_photo_url'      => $log->proof_photo_url,
+                'verification_status'  => $log->verification_status ?? 'verified',
+                'verifier_name'        => $log->verifier?->name,
+                'verifier_role'        => $log->verifier ? ucfirst($log->verifier->role ?? 'Staff') : null,
+                'verified_at_formatted'=> $log->verified_at?->format('M d, Y'),
+                'is_overdue'           => $isOverdue,
                 'is_due_soon'        => $isDueSoon,
             ];
         });

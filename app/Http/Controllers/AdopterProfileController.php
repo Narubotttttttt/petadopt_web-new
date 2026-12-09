@@ -27,7 +27,7 @@ class AdopterProfileController extends Controller
 
         $query = AdoptionApplication::with([
                 'pet.medicalLogs' => function($q) {
-                    $q->latest('date');
+                    $q->with(['creator', 'verifier'])->latest('date');
                 },
                 'pet.healthUpdates' => function($q) {
                     $q->latest('check_in_date');

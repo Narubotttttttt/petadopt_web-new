@@ -165,8 +165,10 @@
                         </div>
 
                         @if($log->is_external)
-                            <div class="px-2.5 py-1.5 text-[11px] bg-slate-50 dark:bg-white/[0.02] rounded-xl border border-slate-100 dark:border-white/[0.04] flex items-center justify-between">
-                                <span class="text-slate-600 dark:text-slate-300 font-medium">Vet: {{ $log->clinic_name ?: 'Private Clinic' }} (Verified)</span>
+                            <div class="px-2.5 py-1.5 text-[11px] bg-slate-50 dark:bg-white/[0.02] rounded-xl border border-slate-100 dark:border-white/[0.04] flex items-center justify-between gap-2 flex-wrap">
+                                <span class="text-slate-600 dark:text-slate-300 font-medium">
+                                    Vet: {{ $log->clinic_name ?: 'Private Clinic' }} (Verified{{ $log->verifier ? ' by ' . $log->verifier->name . ' (' . ucfirst($log->verifier->role ?? 'Staff') . ')' : '' }})
+                                </span>
                                 @if($log->proof_photo_url)
                                     <a href="{{ $log->proof_photo_url }}" target="_blank" class="font-bold text-[#199CA4] hover:underline text-[10px]">View Proof &rarr;</a>
                                 @endif
@@ -308,7 +310,13 @@
                                             <span class="font-medium text-slate-700 dark:text-slate-300 block text-xs">
                                                 {{ $log->administered_by ?: ($log->creator?->name ?? 'Shelter Clinician') }}
                                             </span>
-                                            <span class="text-[10px] text-slate-400 font-medium">{{ $log->administered_role_label }}</span>
+                                            <span class="text-[10px] text-slate-400 font-medium block">{{ $log->administered_role_label }}</span>
+                                            @if($log->is_external && $log->verifier)
+                                                <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold block mt-0.5"
+                                                      @if($log->verified_at) title="Verified on {{ $log->verified_at->format('M d, Y h:i A') }}" @endif>
+                                                    Verified by {{ $log->verifier->name }} ({{ ucfirst($log->verifier->role ?? 'Staff') }})
+                                                </span>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>

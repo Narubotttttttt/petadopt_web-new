@@ -22,7 +22,7 @@ class MedicalLogController extends Controller
         // Official Clinical Registry query: Only include internal shelter logs or verified external records
         $query = MedicalLog::with(['pet.medicalLogs' => function ($q) {
             $q->latest('date');
-        }, 'creator'])
+        }, 'creator', 'verifier'])
         ->where(function ($w) {
             $w->where('is_external', false)
               ->orWhereNull('is_external')
