@@ -346,6 +346,31 @@ class HealthWelfareUpdatesTest extends TestCase
             'staff_signature_path' => 'signatures/staff.png',
         ]);
 
+        // 3b. Pet adopted IN November itself -> should NOT appear in November Did Not Submit yet
+        $adopterSameMonth = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Sam SameMonth',
+            'email' => 'sam.nov@example.com',
+            'email_verified_at' => now(),
+        ]);
+        $petSameMonth = Pet::create([
+            'name' => 'Sunny',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+        \App\Models\AdoptionApplication::create([
+            'pet_id' => $petSameMonth->id,
+            'user_id' => $adopterSameMonth->id,
+            'applicant_name' => 'Sam SameMonth',
+            'applicant_email' => $adopterSameMonth->email,
+            'status' => 'approved',
+            'approved_at' => '2026-11-08 10:00:00',
+            'documents_verified_at' => '2026-11-08 10:00:00',
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
         // 4. Deceased pet -> must NOT appear in Did Not Submit
         $adopterDeceased = User::factory()->create([
             'role' => 'adopter',
@@ -391,6 +416,7 @@ class HealthWelfareUpdatesTest extends TestCase
         $response->assertSeeText('Send Reminder');
         $response->assertSeeText('Notify All Needed (1)');
         $response->assertDontSeeText('Nina December');
+        $response->assertDontSeeText('Sam SameMonth');
         $response->assertDontSeeText('Leo Memorial');
 
         $missingOnly = $this->actingAs($staff)->get('/health-welfare-updates?tab=monthly_updates&month=2026-11&submission=missing');

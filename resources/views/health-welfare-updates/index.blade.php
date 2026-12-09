@@ -1951,7 +1951,7 @@
                         Did Not Submit for {{ $selectedMonthLabel }} ({{ $missingMonthlyCount ?? 0 }})
                     </h2>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                        Active finalized adoptions from {{ $selectedMonthLabel }} or earlier with no monthly check-in recorded in {{ $selectedMonthLabel }}.
+                        Active adoptions finalized before {{ $selectedMonthLabel }} with no monthly check-in recorded in {{ $selectedMonthLabel }}.
                     </p>
                 </div>
                 @if(($missingMonthlyCount ?? 0) > 0)

@@ -678,7 +678,7 @@ class HealthWelfareUpdateController extends Controller
 
         $searchLower = mb_strtolower($search);
 
-        return $apps->filter(function ($app) use ($monthEnd, $deceasedPetIds, $submittedPetIds, $species) {
+        return $apps->filter(function ($app) use ($monthStart, $deceasedPetIds, $submittedPetIds, $species) {
             $pet = $app->pet;
             if (! $pet || $pet->status === 'deceased') {
                 return false;
@@ -687,8 +687,8 @@ class HealthWelfareUpdateController extends Controller
                 return false;
             }
 
-            $adoptedAt = $app->approved_at ?? $app->documents_verified_at ?? $app->signed_at ?? $app->created_at;
-            if ($adoptedAt && Carbon::parse($adoptedAt)->greaterThan($monthEnd)) {
+            $adoptedAt = $app->documents_verified_at ?? $app->approved_at ?? $app->signed_at ?? $app->created_at;
+            if ($adoptedAt && Carbon::parse($adoptedAt)->greaterThanOrEqualTo($monthStart)) {
                 return false;
             }
 
@@ -707,7 +707,7 @@ class HealthWelfareUpdateController extends Controller
             $adopterCode = $profile?->adopter_code ?: ($user ? sprintf('ADP-%04d', $user->id) : sprintf('APP-%04d', $app->id));
             $adopterEmail = $app->applicant_email ?: $user?->email;
             $adopterPhone = $profile?->phone ?: $app->applicant_phone;
-            $adoptedAt = $app->approved_at ?? $app->documents_verified_at ?? $app->signed_at ?? $app->created_at;
+            $adoptedAt = $app->documents_verified_at ?? $app->approved_at ?? $app->signed_at ?? $app->created_at;
 
             return (object) [
                 'application'      => $app,
