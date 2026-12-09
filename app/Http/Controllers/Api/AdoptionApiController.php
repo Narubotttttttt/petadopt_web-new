@@ -526,6 +526,15 @@ class AdoptionApiController extends Controller
             ->where('applicant_email', $user->email)
             ->get();
         $appIds = $rawApps->pluck('id')->all();
+        $petIds = $rawApps->pluck('pet_id')->filter()->unique()->all();
+
+        $medicalLogsByPet = ! empty($petIds)
+            ? \App\Models\MedicalLog::whereIn('pet_id', $petIds)
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('pet_id')
+            : collect();
 
         $allUpdates = \App\Models\PetHealthUpdate::where(function ($q) use ($user, $appIds) {
                 $q->where('user_id', $user->id);
@@ -574,7 +583,7 @@ class AdoptionApiController extends Controller
                 ['created_at', 'desc'],
             ])
             ->values()
-            ->map(function ($app) use ($rootUrl, $routineUpdatesByApp, $deceasedUpdatesByApp, $deceasedUpdatesByPet, $adopterProfile, $monthStart, $monthEnd, $currentMonthLabel) {
+            ->map(function ($app) use ($rootUrl, $routineUpdatesByApp, $deceasedUpdatesByApp, $deceasedUpdatesByPet, $medicalLogsByPet, $adopterProfile, $monthStart, $monthEnd, $currentMonthLabel) {
                 $pet = $app->pet;
                 $photoUrl = null;
                 if ($pet && $pet->photo_path) {
@@ -622,6 +631,37 @@ class AdoptionApiController extends Controller
                 }
 
                 $appRoutineUpdates = $routineUpdatesByApp->get($app->id, collect());
+
+                $petMedicalLogs = $medicalLogsByPet->get($app->pet_id, collect());
+                $extVaccinationLogs = $petMedicalLogs
+                    ->where('is_external', true)
+                    ->where('category', 'vaccination')
+                    ->values();
+                $verifiedVaccinationLogs = $petMedicalLogs
+                    ->where('category', 'vaccination')
+                    ->filter(fn ($l) => ! $l->is_external || $l->verification_status === 'verified')
+                    ->values();
+                $latestExtVax = $extVaccinationLogs->first();
+                $latestVerifiedVax = $verifiedVaccinationLogs->first();
+                $hasPendingExtVax = $extVaccinationLogs->contains(fn ($l) => $l->verification_status === 'pending');
+                $hasVerifiedExtVax = $extVaccinationLogs->contains(fn ($l) => $l->verification_status === 'verified');
+
+                $vaccinationUpdateStatus = 'none';
+                if ($hasPendingExtVax) {
+                    $vaccinationUpdateStatus = 'pending_review';
+                } elseif ($hasVerifiedExtVax) {
+                    $vaccinationUpdateStatus = 'verified';
+                } elseif ($latestExtVax?->verification_status === 'rejected') {
+                    $vaccinationUpdateStatus = 'rejected';
+                } elseif ($latestVerifiedVax !== null) {
+                    $vaccinationUpdateStatus = 'shelter_recorded';
+                }
+
+                $vaxRefLog = $hasPendingExtVax
+                    ? $extVaccinationLogs->firstWhere('verification_status', 'pending')
+                    : ($hasVerifiedExtVax
+                        ? $extVaccinationLogs->firstWhere('verification_status', 'verified')
+                        : ($latestExtVax ?: $latestVerifiedVax));
                 $latestMonthlyUpdate = $appRoutineUpdates->first();
                 $currentMonthUpdate = $appRoutineUpdates->first(function ($update) use ($monthStart, $monthEnd) {
                     $checkInStr = $update->check_in_date
@@ -722,6 +762,12 @@ class AdoptionApiController extends Controller
                     'last_monthly_update_date'            => $latestMonthlyUpdate?->check_in_date?->format('M d, Y'),
                     'last_monthly_update_status'          => $latestMonthlyUpdate?->health_status,
                     'monthly_updates_count'               => $appRoutineUpdates->count(),
+                    'vaccination_update_status'           => $vaccinationUpdateStatus,
+                    'vaccination_updated_by_adopter'      => $hasPendingExtVax || $hasVerifiedExtVax,
+                    'latest_vaccination_name'             => $vaxRefLog?->vaccine_name,
+                    'latest_vaccination_date'             => $vaxRefLog?->date?->format('M d, Y'),
+                    'latest_vaccination_clinic'           => $vaxRefLog?->clinic_name,
+                    'latest_vaccination_next_due'         => $latestVerifiedVax?->next_due_date?->format('M d, Y'),
                     'updated_at'       => $app->updated_at ? $app->updated_at->toIso8601String() : null,
                     'created_at'       => $app->created_at ? $app->created_at->toIso8601String() : null,
                 ];

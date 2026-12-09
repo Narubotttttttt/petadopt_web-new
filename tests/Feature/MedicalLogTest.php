@@ -838,5 +838,63 @@ class MedicalLogTest extends TestCase
                 && ($data['message']['data']['days_left'] ?? '') === '0';
         });
     }
+
+    public function test_my_applications_exposes_adopter_vaccination_update_indicator(): void
+    {
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'email' => 'vax.card@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create(['name' => 'Peaches', 'type' => 'cat', 'status' => 'adopted']);
+        $app = \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Vax Adopter',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+        ]);
+
+        // 1. No records -> 'none'
+        $noneResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $noneResp->assertOk();
+        $noneApp = collect($noneResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertSame('none', $noneApp['vaccination_update_status']);
+        $this->assertFalse($noneApp['vaccination_updated_by_adopter']);
+
+        // 2. External upload pending -> 'pending_review'
+        $extLog = MedicalLog::create([
+            'pet_id' => $pet->id,
+            'date' => now()->toDateString(),
+            'category' => 'vaccination',
+            'vaccine_name' => '4-in-1 (FVRCP)',
+            'clinic_name' => 'CDO Pet Care',
+            'administered_by' => 'CDO Pet Care',
+            'is_external' => true,
+            'verification_status' => 'pending',
+            'created_by' => $adopter->id,
+        ]);
+
+        $pendingResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $pendingResp->assertOk();
+        $pendingApp = collect($pendingResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertSame('pending_review', $pendingApp['vaccination_update_status']);
+        $this->assertTrue($pendingApp['vaccination_updated_by_adopter']);
+
+        // 3. Verified -> 'verified'
+        $extLog->update([
+            'verification_status' => 'verified',
+            'verified_by' => $this->staff->id,
+            'verified_at' => now(),
+        ]);
+
+        $verifiedResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $verifiedResp->assertOk();
+        $verifiedApp = collect($verifiedResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertSame('verified', $verifiedApp['vaccination_update_status']);
+        $this->assertTrue($verifiedApp['vaccination_updated_by_adopter']);
+        $this->assertSame('CDO Pet Care', $verifiedApp['latest_vaccination_clinic']);
+    }
 }
 
