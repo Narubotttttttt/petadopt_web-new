@@ -517,6 +517,15 @@ class AdoptionApiController extends Controller
         $user = $request->user();
 
         $rootUrl = $request->getSchemeAndHttpHost();
+        $monthStart = now()->startOfMonth()->toDateString();
+        $monthEnd = now()->endOfMonth()->toDateString();
+        $currentMonthLabel = now()->format('F Y');
+        $routineUpdatesByApp = \App\Models\PetHealthUpdate::where('user_id', $user->id)
+            ->where('health_status', '!=', 'deceased')
+            ->orderByDesc('check_in_date')
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('adoption_application_id');
 
         $applications = AdoptionApplication::with('pet', 'staff')
             ->where('applicant_email', $user->email)
@@ -547,7 +556,7 @@ class AdoptionApiController extends Controller
                 ['created_at', 'desc'],
             ])
             ->values()
-            ->map(function ($app) use ($rootUrl) {
+            ->map(function ($app) use ($rootUrl, $routineUpdatesByApp, $monthStart, $monthEnd, $currentMonthLabel) {
                 $pet = $app->pet;
                 $photoUrl = null;
                 if ($pet && $pet->photo_path) {
@@ -588,6 +597,15 @@ class AdoptionApiController extends Controller
 
                 $sigUrl = $app->signature_path ? (str_starts_with($app->signature_path, 'http') ? $app->signature_path : $rootUrl . '/storage/' . ltrim($app->signature_path, '/')) : null;
                 $staffSigUrl = $app->staff_signature_url;
+
+                $appRoutineUpdates = $routineUpdatesByApp->get($app->id, collect());
+                $latestMonthlyUpdate = $appRoutineUpdates->first();
+                $currentMonthUpdate = $appRoutineUpdates->first(function ($update) use ($monthStart, $monthEnd) {
+                    $checkInStr = $update->check_in_date
+                        ? $update->check_in_date->toDateString()
+                        : ($update->created_at ? $update->created_at->toDateString() : '');
+                    return $checkInStr >= $monthStart && $checkInStr <= $monthEnd;
+                });
 
                 return [
                     'id'               => $app->id,
@@ -667,6 +685,13 @@ class AdoptionApiController extends Controller
                     'kapon_completed_at'  => $app->kapon_completed_at ? $app->kapon_completed_at->format('M d, Y') : null,
                     'kapon_attending_vet' => $app->kapon_attending_vet,
                     'is_neutered'         => (bool) ($pet?->is_neutered || $app->kapon_status === 'completed' || $app->kapon_status === 'not_required'),
+                    'current_month_label'                 => $currentMonthLabel,
+                    'monthly_update_submitted_this_month' => $currentMonthUpdate !== null,
+                    'current_month_update_date'           => $currentMonthUpdate?->check_in_date?->format('M d, Y'),
+                    'current_month_update_status'         => $currentMonthUpdate?->health_status,
+                    'last_monthly_update_date'            => $latestMonthlyUpdate?->check_in_date?->format('M d, Y'),
+                    'last_monthly_update_status'          => $latestMonthlyUpdate?->health_status,
+                    'monthly_updates_count'               => $appRoutineUpdates->count(),
                     'updated_at'       => $app->updated_at ? $app->updated_at->toIso8601String() : null,
                     'created_at'       => $app->created_at ? $app->created_at->toIso8601String() : null,
                 ];

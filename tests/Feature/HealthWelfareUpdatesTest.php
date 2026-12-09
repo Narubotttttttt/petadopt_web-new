@@ -555,4 +555,74 @@ class HealthWelfareUpdatesTest extends TestCase
         $dedicationNov->assertSeeText('November memorial story.');
         $dedicationNov->assertDontSeeText('December memorial story.');
     }
+
+    public function test_mobile_api_reports_monthly_update_submission_status_for_current_month(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Mobile Adopter',
+            'email' => 'mobile.monthly@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Milo',
+            'type' => 'dog',
+            'breed' => 'Aspin',
+            'status' => 'adopted',
+            'added_by_user_id' => $staff->id,
+        ]);
+
+        $app = \App\Models\AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_name' => 'Mobile Adopter',
+            'applicant_email' => $adopter->email,
+            'status' => 'approved',
+            'approved_at' => now()->subMonth(),
+            'documents_verified_at' => now()->subMonth(),
+            'staff_signature_path' => 'signatures/staff.png',
+        ]);
+
+        // Before current-month check-in (even with last month check-in)
+        PetHealthUpdate::create([
+            'adoption_application_id' => $app->id,
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/milo_prev.jpg',
+            'health_status' => 'healthy',
+            'notes' => 'Previous month update.',
+            'check_in_date' => now()->subMonthNoOverflow()->toDateString(),
+            'status' => 'submitted',
+        ]);
+
+        $beforeResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $beforeResp->assertOk();
+        $beforeApp = collect($beforeResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertNotNull($beforeApp);
+        $this->assertFalse($beforeApp['monthly_update_submitted_this_month']);
+        $this->assertSame(now()->format('F Y'), $beforeApp['current_month_label']);
+        $this->assertSame(1, $beforeApp['monthly_updates_count']);
+
+        // After current-month check-in
+        PetHealthUpdate::create([
+            'adoption_application_id' => $app->id,
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/milo_current.jpg',
+            'health_status' => 'recovering',
+            'notes' => 'Current month update.',
+            'check_in_date' => now()->toDateString(),
+            'status' => 'submitted',
+        ]);
+
+        $afterResp = $this->actingAs($adopter, 'sanctum')->getJson('/api/my-applications');
+        $afterResp->assertOk();
+        $afterApp = collect($afterResp->json('data'))->firstWhere('id', $app->id);
+        $this->assertTrue($afterApp['monthly_update_submitted_this_month']);
+        $this->assertSame('recovering', $afterApp['current_month_update_status']);
+        $this->assertSame(now()->format('M d, Y'), $afterApp['current_month_update_date']);
+        $this->assertSame(2, $afterApp['monthly_updates_count']);
+    }
 }
