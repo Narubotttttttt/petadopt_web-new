@@ -65,17 +65,30 @@ class MedicalLog extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function getDisplayAdministeredByAttribute(): string
+    {
+        $raw = trim((string) $this->administered_by);
+        $isPlaceholder = in_array(strtolower($raw), ['', 'caws attending veterinarian', 'caws veterinary clinic'], true);
+
+        if (! $this->is_external && $isPlaceholder) {
+            return $this->verifier?->name ?: ($this->creator?->name ?: 'Shelter Clinician');
+        }
+
+        return $raw !== '' ? $raw : ($this->creator?->name ?: 'Shelter Clinician');
+    }
+
     public function getAdministeredRoleLabelAttribute(): string
     {
+        $displayName = $this->display_administered_by;
         $clinician = $this->creator;
-        if ((!$clinician || $clinician->name !== $this->administered_by) && !empty($this->administered_by)) {
-            $matched = User::where('name', $this->administered_by)->first();
+        if ((! $clinician || $clinician->name !== $displayName) && ! empty($displayName)) {
+            $matched = User::where('name', $displayName)->first();
             if ($matched) {
                 $clinician = $matched;
             }
         }
 
-        if ($clinician?->role === 'admin' || stripos((string)$this->administered_by, 'admin') !== false) {
+        if ($clinician?->role === 'admin' || stripos((string) $displayName, 'admin') !== false) {
             return 'Admin';
         }
 

@@ -1486,8 +1486,8 @@
                                         </label>
                                         <input type="text" 
                                                name="kapon_attending_vet" 
-                                               value="{{ old('kapon_attending_vet', $application->kapon_attending_vet ?: 'CAWS Veterinary Clinic') }}"
-                                               placeholder="e.g. Dr. Santos / CAWS Clinic"
+                                               value="{{ old('kapon_attending_vet', $application->kapon_attending_vet ?: Auth::user()?->name) }}"
+                                               placeholder="e.g. {{ Auth::user()?->name ?? 'Attending Staff' }}"
                                                class="w-full text-xs rounded-xl border border-slate-300 dark:border-white/[0.1] bg-slate-50 dark:bg-[#171923] text-slate-800 dark:text-slate-100 p-2.5 focus:ring-2 focus:ring-emerald-500">
                                     </div>
 

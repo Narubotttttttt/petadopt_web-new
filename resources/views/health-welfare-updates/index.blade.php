@@ -2929,7 +2929,7 @@
                         @method('PATCH')
                         <input type="hidden" name="kapon_action" value="complete">
                         <input type="hidden" name="kapon_completed_at" value="{{ now()->format('Y-m-d H:i:s') }}">
-                        <input type="hidden" name="kapon_attending_vet" value="CAWS Attending Veterinarian">
+                        <input type="hidden" name="kapon_attending_vet" value="{{ Auth::user()?->name }}">
 
                         <button type="button"
                                 @click="closeKaponCompleteModal()"

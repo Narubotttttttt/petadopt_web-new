@@ -778,7 +778,9 @@ class AdoptionApplicationController extends Controller
 
         if ($validated['kapon_action'] === 'complete') {
             $completedDate = $validated['kapon_completed_at'] ? \Carbon\Carbon::parse($validated['kapon_completed_at']) : now();
-            $vetName = $validated['kapon_attending_vet'] ?: 'CAWS Attending Veterinarian';
+            $rawVet = trim((string) ($validated['kapon_attending_vet'] ?? ''));
+            $isPlaceholderVet = in_array(strtolower($rawVet), ['', 'caws attending veterinarian', 'caws veterinary clinic'], true);
+            $vetName = $isPlaceholderVet ? $user->name : $rawVet;
 
             $application->update([
                 'kapon_status'        => 'completed',

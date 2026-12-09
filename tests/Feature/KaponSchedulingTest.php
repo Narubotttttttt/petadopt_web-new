@@ -307,4 +307,57 @@ class KaponSchedulingTest extends TestCase
         $legacyResponse->assertSee('Kapon: Awaiting Schedule');
         $legacyResponse->assertSee('>Schedule Kapon<', false);
     }
+
+    public function test_kapon_completion_records_and_displays_signed_in_staff_or_admin_name(): void
+    {
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'name' => 'Elena Staff',
+            'email_verified_at' => now(),
+        ]);
+        $pet = $this->createPet(['name' => 'Nori', 'is_neutered' => false]);
+        $adopter = $this->createAdopterUser();
+
+        $application = $this->makeApplication([
+            'pet_id' => $pet->id,
+            'user_id' => $adopter->id,
+            'applicant_email' => $adopter->email,
+            'kapon_status' => 'scheduled',
+            'kapon_scheduled_date' => now()->subDay(),
+        ]);
+
+        // Submitting blank or generic placeholder records the signed-in staff/admin's name
+        $response = $this->actingAs($staff)->patch("/adoption-applications/{$application->id}/kapon", [
+            'kapon_action' => 'complete',
+            'kapon_completed_at' => now()->toDateTimeString(),
+            'kapon_attending_vet' => 'CAWS Attending Veterinarian',
+        ]);
+        $response->assertRedirect();
+
+        $application->refresh();
+        $this->assertSame('Elena Staff', $application->kapon_attending_vet);
+        $this->assertDatabaseHas('medical_logs', [
+            'pet_id' => $pet->id,
+            'category' => 'surgery',
+            'administered_by' => 'Elena Staff',
+        ]);
+
+        // Legacy placeholder logs also resolve to creator name in Medical Logs UI
+        $legacyPet = $this->createPet(['name' => 'Legacy Kapon', 'is_neutered' => true]);
+        \App\Models\MedicalLog::create([
+            'pet_id' => $legacyPet->id,
+            'date' => now()->toDateString(),
+            'category' => 'surgery',
+            'vaccine_name' => 'Spay / Neuter (Kapon)',
+            'administered_by' => 'CAWS Attending Veterinarian',
+            'created_by' => $staff->id,
+            'verified_by' => $staff->id,
+            'verification_status' => 'verified',
+        ]);
+
+        $logsResp = $this->actingAs($staff)->get(route('medical-logs.index'));
+        $logsResp->assertOk();
+        $logsResp->assertSee('Elena Staff');
+        $logsResp->assertDontSee('CAWS Attending Veterinarian');
+    }
 }

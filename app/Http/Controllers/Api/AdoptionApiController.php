@@ -1125,7 +1125,7 @@ class AdoptionApiController extends Controller
                 'date_formatted'     => $log->date?->format('M d, Y'),
                 'next_due_date'      => $log->next_due_date?->format('Y-m-d'),
                 'next_due_formatted' => $log->next_due_date?->format('M d, Y'),
-                'administered_by'    => $log->administered_by ?: ($log->creator?->name ?? 'CAWS Veterinary Officer'),
+                'administered_by'    => $log->display_administered_by,
                 'is_external'          => (bool) $log->is_external,
                 'clinic_name'          => $log->clinic_name,
                 'proof_photo_url'      => $log->proof_photo_url,
