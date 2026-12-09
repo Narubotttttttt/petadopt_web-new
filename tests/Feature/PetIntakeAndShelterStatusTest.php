@@ -403,9 +403,11 @@ class PetIntakeAndShelterStatusTest extends TestCase
 
         $indexResponse = $this->actingAs($staff)->get(route('pets.index', ['status' => 'in_shelter']));
         $indexResponse->assertOk();
-        $indexResponse->assertSee('Update in Medical Logs');
-        $indexResponse->assertSee('Log Vaccination in Medical Logs');
-        $indexResponse->assertSee('Log Deworming in Medical Logs');
+        $indexResponse->assertSee('1. Clinical Clearance Check');
+        $indexResponse->assertSee('Requires Medical Logs');
+        $indexResponse->assertDontSee('Update in Medical Logs');
+        $indexResponse->assertDontSee('Log Vaccination in Medical Logs');
+        $indexResponse->assertDontSee('Log Deworming in Medical Logs');
         $indexResponse->assertDontSee('Administer & log core vaccine now');
 
         $response = $this->actingAs($staff)->post(route('pets.mark-available', $pet), [

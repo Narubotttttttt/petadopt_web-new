@@ -94,7 +94,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
                             {{-- Core Vaccination Card --}}
-                            <div class="p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3"
+                            <div class="p-4 rounded-2xl border transition-all"
                                  :class="hasVaccine
                                      ? (vaccineOverdue ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/50' : 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/40')
                                      : 'bg-slate-50/60 dark:bg-white/[0.02] border-slate-200/80 dark:border-white/[0.08]'">
@@ -130,21 +130,10 @@
                                         </template>
                                     </div>
                                 </div>
-
-                                <div class="pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
-                                    <a :href="medicalLogUrl('vaccination')"
-                                       class="inline-flex items-center justify-center gap-1.5 w-full px-3 py-1.5 rounded-xl text-xs font-bold transition"
-                                       :class="hasVaccine
-                                           ? 'bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 hover:border-[#199CA4] hover:text-[#199CA4] dark:hover:text-[#41C1CB]'
-                                           : 'bg-[#199CA4] hover:bg-[#13787F] text-white shadow-2xs'">
-                                        <span x-text="hasVaccine ? 'Update in Medical Logs' : 'Log Vaccination in Medical Logs'"></span>
-                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-                                    </a>
-                                </div>
                             </div>
 
                             {{-- Deworming Card --}}
-                            <div class="p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3"
+                            <div class="p-4 rounded-2xl border transition-all"
                                  :class="hasDeworming
                                      ? (dewormingOverdue ? 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/50' : 'bg-purple-50/50 dark:bg-purple-950/20 border-purple-200/80 dark:border-purple-800/40')
                                      : 'bg-slate-50/60 dark:bg-white/[0.02] border-slate-200/80 dark:border-white/[0.08]'">
@@ -179,17 +168,6 @@
                                             </p>
                                         </template>
                                     </div>
-                                </div>
-
-                                <div class="pt-2 border-t border-slate-200/70 dark:border-white/[0.06]">
-                                    <a :href="medicalLogUrl('deworming')"
-                                       class="inline-flex items-center justify-center gap-1.5 w-full px-3 py-1.5 rounded-xl text-xs font-bold transition"
-                                       :class="hasDeworming
-                                           ? 'bg-white dark:bg-[#171923] border border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-200 hover:border-[#4F46E5] hover:text-[#4F46E5] dark:hover:text-[#818CF8]'
-                                           : 'bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-2xs'">
-                                        <span x-text="hasDeworming ? 'Update in Medical Logs' : 'Log Deworming in Medical Logs'"></span>
-                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
-                                    </a>
                                 </div>
                             </div>
 
@@ -305,13 +283,6 @@
             dewormingOverdue: false,
             selectedTags: [],
             allTags: @json($modalTemperamentTags),
-
-            medicalLogUrl(category) {
-                const base = '{{ route('medical-logs.create') }}';
-                const returnTo = encodeURIComponent('{{ route('pets.index', ['status' => 'in_shelter'], false) }}');
-                const targetCategory = (!this.hasVaccine && !this.hasDeworming) ? 'both' : category;
-                return base + '?pet_id=' + encodeURIComponent(this.petId || '') + '&category=' + encodeURIComponent(targetCategory) + '&redirect_to=' + returnTo;
-            },
 
             getTagDescription(name) {
                 const map = {
