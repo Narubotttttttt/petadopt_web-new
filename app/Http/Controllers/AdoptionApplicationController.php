@@ -62,7 +62,7 @@ class AdoptionApplicationController extends Controller
         $countAll = (clone $countQuery)->count();
         $countPending = (clone $countQuery)->whereIn('status', ['pending', 'under_review'])->count();
         $countScheduled = (clone $countQuery)->where('status', 'approved')->whereNull('documents_verified_at')->count();
-        $countFinalized = (clone $countQuery)->whereNotNull('documents_verified_at')->count();
+        $countFinalized = (clone $countQuery)->whereIn('status', ['approved', 'adopted'])->whereNotNull('documents_verified_at')->count();
         $countRejected = (clone $countQuery)->where('status', 'rejected')->count();
 
         // Apply status filter based on active tab
@@ -72,7 +72,7 @@ class AdoptionApplicationController extends Controller
                 $query->where('status', 'approved')->whereNull('documents_verified_at');
                 break;
             case 'finalized':
-                $query->whereNotNull('documents_verified_at');
+                $query->whereIn('status', ['approved', 'adopted'])->whereNotNull('documents_verified_at');
                 break;
             case 'rejected':
                 $query->where('status', 'rejected');
@@ -150,7 +150,7 @@ class AdoptionApplicationController extends Controller
             ->whereDate('created_at', today())
             ->count();
         $countScheduled = AdoptionApplication::where('status', 'approved')->whereNull('documents_verified_at')->count();
-        $countFinalized = AdoptionApplication::whereNotNull('documents_verified_at')->count();
+        $countFinalized = AdoptionApplication::whereIn('status', ['approved', 'adopted'])->whereNotNull('documents_verified_at')->count();
         $countRejected = AdoptionApplication::where('status', 'rejected')->count();
 
         $latestPendingId = AdoptionApplication::whereIn('status', ['pending', 'under_review'])->max('id') ?? 0;
@@ -277,9 +277,10 @@ class AdoptionApplicationController extends Controller
         if ($willBeApproved && ! $wasApproved) {
             $petName = $application->pet?->name ?? 'This pet';
 
-            // Check if this pet is already adopted or finalized by another application
+            // Check if this pet is currently adopted or finalized by another active application (returned adoptions do not block re-adoption)
             $finalizedOther = AdoptionApplication::where('pet_id', $application->pet_id)
                 ->where('id', '!=', $application->id)
+                ->whereIn('status', ['approved', 'adopted'])
                 ->where(function ($q) {
                     $q->whereNotNull('documents_verified_at')
                       ->orWhereNotNull('staff_signature_path');
@@ -536,10 +537,10 @@ class AdoptionApplicationController extends Controller
             ]
         );
 
-        // Auto-reject any other competing applications for this pet
+        // Auto-reject any other active competing applications for this pet (preserve prior returned/rejected records)
         $competingApps = AdoptionApplication::where('pet_id', $application->pet_id)
             ->where('id', '!=', $application->id)
-            ->where('status', '!=', 'rejected')
+            ->whereNotIn('status', ['rejected', 'returned'])
             ->get();
 
         foreach ($competingApps as $compApp) {

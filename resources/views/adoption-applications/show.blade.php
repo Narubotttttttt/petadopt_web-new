@@ -280,7 +280,7 @@
                                 @foreach($companionList as $compApp)
                                     @php
                                         $isCurrent = $compApp->id === $application->id;
-                                        $isAdopted = (bool) ($compApp->is_finalized || !empty($compApp->documents_verified_at) || $compApp->status === 'adopted' || ($compApp->pet && $compApp->pet->status === 'adopted'));
+                                        $isAdopted = (bool) ($compApp->status !== 'returned' && ($compApp->is_finalized || ($compApp->status === 'approved' && !empty($compApp->documents_verified_at)) || $compApp->status === 'adopted' || ($compApp->pet && $compApp->pet->status === 'adopted')));
                                         $statusLabel = $isAdopted ? 'Adopted' : ($compApp->status === 'approved' ? 'Approved' : ucfirst(str_replace('_', ' ', $compApp->status)));
                                         $badgeColor = ($isAdopted || $compApp->status === 'approved') 
                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' 
@@ -1673,7 +1673,8 @@
 
                 @php
                     $otherFinalized = isset($competingApplications) ? $competingApplications->first(function($app) {
-                        return $app->is_finalized || !empty($app->staff_signature_path) || !empty($app->documents_verified_at);
+                        return in_array($app->status, ['approved', 'adopted'], true)
+                            && ($app->is_finalized || !empty($app->staff_signature_path) || !empty($app->documents_verified_at));
                     }) : null;
                     $otherScheduled = isset($competingApplications) ? $competingApplications->first(function($app) {
                         return $app->status === 'approved' && empty($app->documents_verified_at) && empty($app->staff_signature_path);

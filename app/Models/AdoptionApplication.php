@@ -211,7 +211,9 @@ class AdoptionApplication extends Model
 
     public function getIsFinalizedAttribute(): bool
     {
-        return !empty($this->staff_signature_path) && !empty($this->documents_verified_at);
+        return in_array($this->status, ['approved', 'adopted'], true)
+            && !empty($this->staff_signature_path)
+            && !empty($this->documents_verified_at);
     }
 
     public function getFormattedCompatibilityScoreAttribute(): ?string

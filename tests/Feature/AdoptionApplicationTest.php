@@ -2230,5 +2230,79 @@ class AdoptionApplicationTest extends TestCase
         $underReviewPage->assertSeeText('Roach');
         $underReviewPage->assertDontSeeText('Lunatic');
     }
+
+    public function test_staff_can_approve_and_finalize_new_application_for_returned_reclaimed_pet_while_preserving_return_history(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+
+        $pet = Pet::create([
+            'name' => null,
+            'type' => 'cat',
+            'breed' => 'Puspin (Mixed Breed)',
+            'status' => 'available',
+            'intake_condition' => 'Reclaimed after home visit: Pet returned to shelter.',
+        ]);
+
+        // Prior returned adoption still has documents_verified_at and staff_signature_path for audit history
+        $returnedApp = AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'applicant_name' => 'Maple yumii',
+            'applicant_email' => 'maple@example.com',
+            'applicant_phone' => '09171112222',
+            'status' => 'returned',
+            'documents_verified_at' => now()->subDays(2),
+            'staff_signature_path' => 'signatures/maple_staff.png',
+            'returned_at' => now()->subDay(),
+            'return_reason' => 'Reclaimed after home visit',
+        ]);
+
+        $newApp = AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'applicant_name' => 'Lance Rieg Magbanua',
+            'applicant_email' => 'lance@example.com',
+            'applicant_phone' => '09173334444',
+            'status' => 'pending',
+            'signature_path' => 'signatures/lance_sig.png',
+        ]);
+        \Illuminate\Support\Facades\Storage::disk('public')->put('signatures/lance_sig.png', 'fake-sig');
+
+        $this->assertFalse($returnedApp->fresh()->is_finalized);
+
+        // 1. Reviewing the new application must NOT show the finalized-lock warning or disable scheduling
+        $showResp = $this->actingAs($staff)->get(route('adoption-applications.show', $newApp));
+        $showResp->assertStatus(200);
+        $showResp->assertDontSee('New approvals for this pet are closed.');
+        $showResp->assertDontSee('Schedule Final Screening (Disabled - Pet Already Adopted)');
+
+        // 2. Approving/scheduling the new applicant must succeed cleanly
+        $approveResp = $this->actingAs($staff)->patch(route('adoption-applications.update', $newApp), [
+            'status' => 'approved',
+            'scheduled_at' => now()->addDays(2)->format('Y-m-d H:i'),
+            'event_location' => 'Limketkai Mall (CAWS Booth)',
+            'event_notes' => 'Bring original physical ID.',
+        ]);
+        $approveResp->assertSessionHasNoErrors();
+        $approveResp->assertRedirect();
+        $this->assertSame('approved', $newApp->fresh()->status);
+        $this->assertSame('pending', $pet->fresh()->status);
+
+        $fakeBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        // 3. Finalizing the new handover must NOT overwrite the prior adopter's returned record to rejected
+        $finalizeResp = $this->actingAs($staff)->post(route('adoption-applications.finalize-handover', $newApp), [
+            'id_document_verified' => '1',
+            'barangay_cert_verified' => '1',
+            'use_saved_signature' => '0',
+            'signature_data' => $fakeBase64,
+            'kapon_decision' => 'defer_later',
+        ]);
+        $finalizeResp->assertSessionHasNoErrors();
+
+        $this->assertSame('adopted', $pet->fresh()->status);
+        $this->assertTrue($newApp->fresh()->is_finalized);
+        $this->assertSame('returned', $returnedApp->fresh()->status);
+    }
 }
 

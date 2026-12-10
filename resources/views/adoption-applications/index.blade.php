@@ -632,7 +632,7 @@
                                 </div>
                                 <div>
                                     @php
-                                        $finalizedCount = $petApps->filter(fn($a) => $a->is_finalized || !empty($a->documents_verified_at))->count();
+                                        $finalizedCount = $petApps->filter(fn($a) => in_array($a->status, ['approved', 'adopted'], true) && ($a->is_finalized || !empty($a->documents_verified_at)))->count();
                                         $scheduledCount = $petApps->filter(fn($a) => $a->status === 'approved' && !$a->is_finalized)->count();
                                     @endphp
                                     @if($finalizedCount > 0)
@@ -1051,7 +1051,7 @@
                                     </td>
                                     <td class="px-3.5 py-3.5 whitespace-nowrap">
                                         @php
-                                            $finalizedCount = $petApps->filter(fn($a) => $a->is_finalized || !empty($a->documents_verified_at))->count();
+                                            $finalizedCount = $petApps->filter(fn($a) => in_array($a->status, ['approved', 'adopted'], true) && ($a->is_finalized || !empty($a->documents_verified_at)))->count();
                                             $scheduledCount = $petApps->filter(fn($a) => $a->status === 'approved' && !$a->is_finalized)->count();
                                         @endphp
                                         @if($finalizedCount > 0)
