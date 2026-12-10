@@ -275,4 +275,22 @@ class ReportTest extends TestCase
         $stats = $overview->viewData('stats');
         $this->assertSame(1, $stats['approvedAdoptions']);
     }
+
+    public function test_dashboard_available_pets_counts_only_ready_for_adoption_pets(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'email_verified_at' => now(),
+        ]);
+
+        Pet::create(['name' => 'ReadyDog', 'type' => 'dog', 'status' => 'available']);
+        Pet::create(['name' => 'InShelterCat', 'type' => 'cat', 'status' => 'in_shelter']);
+        Pet::create(['name' => 'PendingDog', 'type' => 'dog', 'status' => 'pending']);
+        Pet::create(['name' => 'AdoptedCat', 'type' => 'cat', 'status' => 'adopted']);
+        Pet::create(['name' => 'DeceasedDog', 'type' => 'dog', 'status' => 'deceased']);
+
+        $dash = $this->actingAs($admin)->get(route('dashboard'));
+        $dash->assertStatus(200);
+        $dash->assertViewHas('totalPets', 1);
+    }
 }

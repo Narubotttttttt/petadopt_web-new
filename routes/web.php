@@ -93,7 +93,7 @@ Route::middleware(['auth', 'verified', 'staff'])->group(function () {
         $peakMonth = ($peakCount > 0 && $peakMonthIdx !== false) ? $chartMonths[$peakMonthIdx] : 'None';
 
         return view('dashboard', [
-            'totalPets'              => Pet::where('status', '!=', 'adopted')->count(),
+            'totalPets'              => Pet::where('status', 'available')->count(),
             'totalUsers'             => User::whereIn('role', ['admin', 'staff'])->count(),
             'totalAdoptions'         => AdoptionApplication::where('status', 'approved')->whereNotNull('documents_verified_at')->count(),
             'latestPet'              => Pet::latest('created_at')->first(),
