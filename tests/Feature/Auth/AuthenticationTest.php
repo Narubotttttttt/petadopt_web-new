@@ -51,4 +51,36 @@ class AuthenticationTest extends TestCase
         $this->assertGuest();
         $response->assertRedirect('/');
     }
+
+    public function test_login_page_shows_demo_access_and_seeded_evaluator_accounts_authenticate(): void
+    {
+        $this->seed(\Database\Seeders\DemoUserSeeder::class);
+
+        $loginPage = $this->get('/login');
+        $loginPage->assertStatus(200);
+        $loginPage->assertSeeText('Sign in');
+        $loginPage->assertSeeText('Demo access');
+        $loginPage->assertSee('demo.admin@caws.demo', false);
+        $loginPage->assertSee('demo.staff@caws.demo', false);
+        $loginPage->assertSee('demo.adopter@caws.demo', false);
+
+        // Demo admin authenticates into web dashboard
+        $adminLogin = $this->post('/login', [
+            'email' => 'demo.admin@caws.demo',
+            'password' => \Database\Seeders\DemoUserSeeder::DEMO_PASSWORD,
+        ]);
+        $this->assertAuthenticated();
+        $adminLogin->assertRedirect(route('dashboard', absolute: false));
+
+        $this->post('/logout');
+        $this->assertGuest();
+
+        // Demo staff authenticates into web dashboard
+        $staffLogin = $this->post('/login', [
+            'email' => 'demo.staff@caws.demo',
+            'password' => \Database\Seeders\DemoUserSeeder::DEMO_PASSWORD,
+        ]);
+        $this->assertAuthenticated();
+        $staffLogin->assertRedirect(route('dashboard', absolute: false));
+    }
 }

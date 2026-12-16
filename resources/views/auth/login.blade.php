@@ -11,7 +11,7 @@
             {{-- Left Panel: Sign In Form --}}
             <div class="w-full md:w-1/2 p-8 sm:p-12 flex flex-col justify-center">
                 {{-- Form Header with Title and Social / Contact Icons --}}
-                <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center justify-between mb-6">
                     <div>
                         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Sign In</h2>
                     </div>
@@ -26,6 +26,52 @@
                            class="w-9 h-9 rounded-full bg-slate-100 dark:bg-white/[0.06] hover:bg-[#199CA4]/10 hover:text-[#199CA4] text-slate-500 dark:text-slate-400 flex items-center justify-center text-xs transition duration-150 border border-slate-200/60 dark:border-white/[0.06]">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                         </a>
+                    </div>
+                </div>
+
+                {{-- Segmented Sign In / Demo Access Switch --}}
+                <div class="mb-5">
+                    <div role="tablist" aria-label="Authentication mode" class="grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/[0.08]">
+                        <button type="button"
+                                id="mode-signin-btn"
+                                role="tab"
+                                aria-selected="true"
+                                onclick="setLoginMode('signin')"
+                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 bg-[#199CA4] text-white shadow-xs cursor-pointer">
+                            Sign in
+                        </button>
+                        <button type="button"
+                                id="mode-demo-btn"
+                                role="tab"
+                                aria-selected="false"
+                                onclick="setLoginMode('demo')"
+                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                            Demo access
+                        </button>
+                    </div>
+
+                    {{-- Evaluator Role Selector (Visible in Demo access mode) --}}
+                    <div id="demo-access-panel" class="hidden mt-3 p-3 rounded-2xl bg-teal-50/80 dark:bg-[#199CA4]/10 border border-[#199CA4]/25 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5B62] dark:text-[#41C1CB]">Evaluator Role</span>
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        id="demo-role-admin"
+                                        onclick="selectDemoRole('admin')"
+                                        class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#199CA4] text-white shadow-2xs cursor-pointer">
+                                    Admin
+                                </button>
+                                <button type="button"
+                                        id="demo-role-staff"
+                                        onclick="selectDemoRole('staff')"
+                                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer">
+                                    Staff
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Demo credentials pre-filled below. Click <strong>Sign In</strong> to enter the portal. Mobile APK demo adopter: <span class="font-mono font-semibold text-slate-800 dark:text-white">demo.adopter@caws.demo</span> / <span class="font-mono font-semibold text-slate-800 dark:text-white">CawsDemo2026!</span>
+                        </p>
                     </div>
                 </div>
 
@@ -255,5 +301,78 @@
                 firstInvalid.focus();
             }
         });
+
+        const DEMO_ACCOUNTS = {
+            admin: { email: 'demo.admin@caws.demo', password: 'CawsDemo2026!' },
+            staff: { email: 'demo.staff@caws.demo', password: 'CawsDemo2026!' }
+        };
+        let activeDemoRole = 'admin';
+
+        function setLoginMode(mode) {
+            const signinBtn = document.getElementById('mode-signin-btn');
+            const demoBtn = document.getElementById('mode-demo-btn');
+            const demoPanel = document.getElementById('demo-access-panel');
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+
+            const activeClasses = ['bg-[#199CA4]', 'text-white', 'shadow-xs', 'font-bold'];
+            const inactiveClasses = ['text-slate-600', 'dark:text-slate-300', 'font-semibold', 'hover:text-slate-900', 'dark:hover:text-white'];
+
+            if (mode === 'demo') {
+                signinBtn.classList.remove(...activeClasses);
+                signinBtn.classList.add(...inactiveClasses);
+                signinBtn.setAttribute('aria-selected', 'false');
+
+                demoBtn.classList.remove(...inactiveClasses);
+                demoBtn.classList.add(...activeClasses);
+                demoBtn.setAttribute('aria-selected', 'true');
+
+                demoPanel.classList.remove('hidden');
+                selectDemoRole(activeDemoRole);
+            } else {
+                demoBtn.classList.remove(...activeClasses);
+                demoBtn.classList.add(...inactiveClasses);
+                demoBtn.setAttribute('aria-selected', 'false');
+
+                signinBtn.classList.remove(...inactiveClasses);
+                signinBtn.classList.add(...activeClasses);
+                signinBtn.setAttribute('aria-selected', 'true');
+
+                demoPanel.classList.add('hidden');
+                if (emailInput && (emailInput.value === DEMO_ACCOUNTS.admin.email || emailInput.value === DEMO_ACCOUNTS.staff.email)) {
+                    emailInput.value = '';
+                }
+                if (passwordInput && (passwordInput.value === DEMO_ACCOUNTS.admin.password || passwordInput.value === DEMO_ACCOUNTS.staff.password)) {
+                    passwordInput.value = '';
+                }
+            }
+        }
+
+        function selectDemoRole(role) {
+            activeDemoRole = role === 'staff' ? 'staff' : 'admin';
+            const account = DEMO_ACCOUNTS[activeDemoRole];
+            const emailInput = document.getElementById('email');
+            const passwordInput = document.getElementById('password');
+            const adminBtn = document.getElementById('demo-role-admin');
+            const staffBtn = document.getElementById('demo-role-staff');
+
+            if (emailInput) emailInput.value = account.email;
+            if (passwordInput) passwordInput.value = account.password;
+
+            const roleActive = ['bg-[#199CA4]', 'text-white', 'shadow-2xs', 'font-bold'];
+            const roleInactive = ['bg-white', 'dark:bg-[#12141C]', 'text-slate-600', 'dark:text-slate-300', 'border', 'border-slate-200', 'dark:border-white/[0.1]', 'font-semibold'];
+
+            if (activeDemoRole === 'admin') {
+                adminBtn.classList.remove(...roleInactive);
+                adminBtn.classList.add(...roleActive);
+                staffBtn.classList.remove(...roleActive);
+                staffBtn.classList.add(...roleInactive);
+            } else {
+                staffBtn.classList.remove(...roleInactive);
+                staffBtn.classList.add(...roleActive);
+                adminBtn.classList.remove(...roleActive);
+                adminBtn.classList.add(...roleInactive);
+            }
+        }
     </script>
 </x-guest-layout>
