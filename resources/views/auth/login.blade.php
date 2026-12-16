@@ -37,7 +37,7 @@
                                 role="tab"
                                 aria-selected="true"
                                 onclick="setLoginMode('signin')"
-                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 bg-[#199CA4] text-white shadow-xs cursor-pointer">
+                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 bg-[#199CA4] text-white shadow-xs cursor-pointer focus:outline-none">
                             Sign in
                         </button>
                         <button type="button"
@@ -45,44 +45,44 @@
                                 role="tab"
                                 aria-selected="false"
                                 onclick="setLoginMode('demo')"
-                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+                                class="py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer focus:outline-none">
                             Demo access
                         </button>
                     </div>
 
-                    {{-- Evaluator Role Selector (Visible in Demo access mode) --}}
-                    <div id="demo-access-panel" class="hidden mt-3 p-3 rounded-2xl bg-teal-50/80 dark:bg-[#199CA4]/10 border border-[#199CA4]/25 space-y-2.5">
-                        <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#0D5B62] dark:text-[#41C1CB]">Evaluator Role</span>
-                            <div class="inline-flex items-center gap-1.5">
-                                <button type="button"
-                                        id="demo-role-admin"
-                                        onclick="selectDemoRole('admin')"
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition bg-[#199CA4] text-white shadow-2xs cursor-pointer">
-                                    Admin
-                                </button>
-                                <button type="button"
-                                        id="demo-role-staff"
-                                        onclick="selectDemoRole('staff')"
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer">
-                                    Staff
-                                </button>
-                                <button type="button"
-                                        id="demo-role-adopter"
-                                        onclick="selectDemoRole('adopter')"
-                                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer">
-                                    Adopter
-                                </button>
-                            </div>
+                    {{-- Demo Accounts Selector (Visible in Demo access mode) --}}
+                    <div id="demo-access-panel" class="hidden mt-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Demo Accounts
                         </div>
-                        <p id="demo-web-note" class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Demo credentials pre-filled below. Click <strong>Sign In</strong> to enter the web portal.
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button"
+                                    id="demo-role-admin"
+                                    onclick="selectDemoRole('admin')"
+                                    class="py-1.5 px-2.5 rounded-xl text-xs font-bold transition bg-[#199CA4] text-white shadow-2xs cursor-pointer focus:outline-none">
+                                Admin
+                            </button>
+                            <button type="button"
+                                    id="demo-role-staff"
+                                    onclick="selectDemoRole('staff')"
+                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer focus:outline-none">
+                                Staff
+                            </button>
+                            <button type="button"
+                                    id="demo-role-adopter"
+                                    onclick="selectDemoRole('adopter')"
+                                    class="py-1.5 px-2.5 rounded-xl text-xs font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer focus:outline-none">
+                                Adopter
+                            </button>
+                        </div>
+                        <p id="demo-web-note" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Demo credentials pre-filled below. Click <strong class="text-slate-700 dark:text-slate-200">Sign In</strong> to continue.
                         </p>
-                        <div id="demo-adopter-card" class="hidden space-y-2.5 pt-1">
-                            <p class="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
-                                <strong>Mobile App Only:</strong> Adopter accounts are tested on the <strong>CAWS PetAdopt Mobile App</strong> (not the web staff portal). Download the Android APK on the right panel or below, then sign in with these demo credentials:
+                        <div id="demo-adopter-card" class="hidden space-y-2.5 pt-0.5">
+                            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                                <strong class="text-slate-800 dark:text-white">Mobile App Only:</strong> Adopter accounts are tested on the <strong>CAWS PetAdopt Mobile App</strong> (not the web portal). Use these credentials in the app:
                             </p>
-                            <div class="p-2.5 rounded-xl bg-white dark:bg-[#12141C] border border-[#199CA4]/25 space-y-1 text-[11px]">
+                            <div class="p-2.5 rounded-xl bg-white dark:bg-[#12141C] border border-slate-200 dark:border-white/[0.08] space-y-1 text-[11px]">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-slate-500 dark:text-slate-400 font-semibold">Email</span>
                                     <span class="font-mono font-bold text-slate-800 dark:text-white select-all">demo.adopter@caws.demo</span>
