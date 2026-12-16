@@ -60,14 +60,22 @@ class User extends Authenticatable implements MustVerifyEmail
             return 'U';
         }
 
-        $parts = preg_split('/\s+/', $name);
+        $parts = array_values(array_filter(array_map(function ($part) {
+            $cleaned = preg_replace('/[^\p{L}\p{N}]/u', '', $part);
+            return $cleaned ?? '';
+        }, preg_split('/\s+/', $name) ?: [])));
+
         if (count($parts) >= 2) {
             $first = mb_substr($parts[0], 0, 1);
             $last = mb_substr(end($parts), 0, 1);
             return strtoupper($first . $last);
         }
 
-        return strtoupper(mb_substr($name, 0, 1));
+        if (count($parts) === 1) {
+            return strtoupper(mb_substr($parts[0], 0, 1));
+        }
+
+        return 'U';
     }
 
     public function getAvatarAttribute(): ?string

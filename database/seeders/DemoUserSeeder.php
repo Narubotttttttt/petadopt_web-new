@@ -19,7 +19,7 @@ class DemoUserSeeder extends Seeder
         $demoAdmin = User::updateOrCreate(
             ['email' => 'demo.admin@caws.demo'],
             [
-                'name' => 'Demo Admin (Evaluator)',
+                'name' => 'Demo Admin',
                 'password' => Hash::make(self::DEMO_PASSWORD),
                 'role' => 'admin',
                 'email_verified_at' => $now,
@@ -39,7 +39,7 @@ class DemoUserSeeder extends Seeder
         $demoStaff = User::updateOrCreate(
             ['email' => 'demo.staff@caws.demo'],
             [
-                'name' => 'Demo Staff (Evaluator)',
+                'name' => 'Demo Staff',
                 'password' => Hash::make(self::DEMO_PASSWORD),
                 'role' => 'staff',
                 'email_verified_at' => $now,
@@ -59,7 +59,7 @@ class DemoUserSeeder extends Seeder
         $demoAdopter = User::updateOrCreate(
             ['email' => 'demo.adopter@caws.demo'],
             [
-                'name' => 'Demo Adopter (Evaluator)',
+                'name' => 'Demo Adopter',
                 'password' => Hash::make(self::DEMO_PASSWORD),
                 'role' => 'adopter',
                 'email_verified_at' => $now,

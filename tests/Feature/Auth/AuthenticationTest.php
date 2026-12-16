@@ -78,6 +78,10 @@ class AuthenticationTest extends TestCase
         $this->post('/logout');
         $this->assertGuest();
 
+        $this->assertSame('DA', User::where('email', 'demo.admin@caws.demo')->firstOrFail()->initials);
+        $this->assertSame('DS', User::where('email', 'demo.staff@caws.demo')->firstOrFail()->initials);
+        $this->assertSame('DA', User::where('email', 'demo.adopter@caws.demo')->firstOrFail()->initials);
+
         // Demo staff authenticates into web dashboard
         $staffLogin = $this->post('/login', [
             'email' => 'demo.staff@caws.demo',
