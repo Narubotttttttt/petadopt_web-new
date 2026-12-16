@@ -204,6 +204,8 @@
                             } catch (e) {}
                         },
                         async markItem(id) {
+                            this.notifications = this.notifications.map(n => n.id === id ? { ...n, is_read: true } : n);
+                            this.unreadCount = this.notifications.filter(n => !n.is_read).length;
                             try {
                                 fetch('{{ route("admin.notifications.markRead") }}', {
                                     method: 'POST',
@@ -217,15 +219,20 @@
                             } catch (e) {}
                         }
                     }" 
-                    x-init="setInterval(() => refresh(), 60000)"
+                    x-init="setInterval(() => refresh(), 15000)"
+                    @visibilitychange.window="if (!document.hidden) refresh()"
+                    @admin-notifications-refresh.window="refresh()"
                     @click.outside="openNotif = false">
                     
                     {{-- Bell Trigger Button --}}
                     <button type="button" 
                         @click.stop="
                             openNotif = !openNotif;
-                            if (openNotif && unreadCount > 0) {
-                                markAll();
+                            if (openNotif) {
+                                refresh();
+                                if (unreadCount > 0) {
+                                    markAll();
+                                }
                             }
                         "
                         class="relative p-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] focus:outline-none transition cursor-pointer"

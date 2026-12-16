@@ -214,8 +214,12 @@ class AdminNotificationService
             }
         }
 
-        // 2. Pending Adoption Applications
-        $pendingApps = AdoptionApplication::with('pet')->where('status', 'pending')->latest()->take(10)->get();
+        // 2. Pending & Under-Review Adoption Applications
+        $pendingApps = AdoptionApplication::with(['pet', 'user.adoptersProfile'])
+            ->whereIn('status', ['pending', 'under_review'])
+            ->latest('created_at')
+            ->take(15)
+            ->get();
         foreach ($pendingApps as $pApp) {
             $petName = $pApp->pet ? ($pApp->pet->name ?: 'Pet no. ' . $pApp->pet_id) : 'Pet no. ' . $pApp->pet_id;
             $id = 'app_' . $pApp->id;
@@ -226,6 +230,7 @@ class AdminNotificationService
                 : strtoupper(mb_substr($pApp->applicant_name, 0, 1));
 
             $message = "{$pApp->applicant_name} submitted an adoption application for {$petName}.";
+            $statusLabel = $pApp->status === 'under_review' ? 'Under Review' : 'Awaiting Review';
 
             $notifications[] = [
                 'id' => $id,
@@ -234,7 +239,7 @@ class AdminNotificationService
                 'type' => 'application_pending',
                 'adopter_name' => $pApp->applicant_name,
                 'adopter_id_code' => 'APP-' . sprintf('%04d', $pApp->id),
-                'avatar' => null,
+                'avatar' => $pApp->user?->adoptersProfile?->avatar_url,
                 'initials' => $applicantInitials,
                 'title' => "New Adoption Application",
                 'message' => $message,
@@ -244,7 +249,7 @@ class AdminNotificationService
                     [
                         'pet_name' => $petName,
                         'status_type' => 'pending_request',
-                        'status_label' => 'Awaiting Review',
+                        'status_label' => $statusLabel,
                         'is_alert' => false,
                         'time' => $pApp->created_at ? $pApp->created_at->diffForHumans() : 'Recently',
                     ]
@@ -254,8 +259,8 @@ class AdminNotificationService
                 'url' => url('/adoption-applications/' . $pApp->id),
                 'action_url' => url('/adoption-applications/' . $pApp->id),
                 'action_hint' => 'Review submitted application & applicant details',
-                'created_at' => $pApp->created_at ? $pApp->created_at->timestamp : 0,
-                'is_today' => $pApp->created_at ? ((now()->timestamp - $pApp->created_at->timestamp) < 86400) : false,
+                'created_at' => $pApp->created_at ? $pApp->created_at->timestamp : now()->timestamp,
+                'is_today' => $pApp->created_at ? ($pApp->created_at->isToday() || (now()->timestamp - $pApp->created_at->timestamp) < 86400) : false,
             ];
         }
 

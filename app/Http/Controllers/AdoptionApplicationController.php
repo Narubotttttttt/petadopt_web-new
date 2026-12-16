@@ -310,6 +310,7 @@ class AdoptionApplicationController extends Controller
         }
 
         $application->update($data);
+        AdminNotificationService::clearCache();
 
         if ($wasApproved && ! $willBeApproved) {
             $application->pet?->update(['status' => 'available']);
@@ -565,6 +566,8 @@ class AdoptionApplicationController extends Controller
             );
         }
 
+        AdminNotificationService::clearCache();
+
         return back()->with('success', 'Physical documents verified and adoption handover finalized. Official contract unlocked.');
     }
 
@@ -600,6 +603,8 @@ class AdoptionApplicationController extends Controller
             }
             $application->pet->update($resetPetUpdates);
         }
+
+        AdminNotificationService::clearCache();
 
         return back()->with('success', 'Handover verification and signature have been reset. You can now re-verify documents or sign again.');
     }
@@ -718,6 +723,7 @@ class AdoptionApplicationController extends Controller
         }
 
         $application->delete();
+        AdminNotificationService::clearCache();
 
         return back()->with('success', "Adoption request from {$applicantName} for {$petName} has been deleted.");
     }

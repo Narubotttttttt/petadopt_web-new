@@ -95,6 +95,8 @@
                             data.new_applications.forEach(app => {
                                 this.addToast(app);
                             });
+
+                            window.dispatchEvent(new CustomEvent('admin-notifications-refresh'));
                         } else if (!this.hasNewIncoming) {
                             if (this.activeTab !== 'pending') {
                                 this.showPendingIndicator = data.has_unseen_pending;

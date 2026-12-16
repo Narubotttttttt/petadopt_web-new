@@ -488,6 +488,8 @@ class AdoptionApiController extends Controller
             }
         });
 
+        \App\Services\AdminNotificationService::clearCache();
+
         $firstApp = $createdApps[0];
         $petNames = collect($createdApps)->map(fn($a) => $targetPets->get($a->pet_id)?->name ?: "Pet #{$a->pet_id}")->implode(', ');
 

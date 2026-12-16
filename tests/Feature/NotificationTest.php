@@ -127,4 +127,55 @@ class NotificationTest extends TestCase
         $this->assertStringContainsString('tab=pet_dedications', $dedicationNotif['action_url']);
         $this->assertEquals(1, AdminNotificationService::getPendingDedicationsCount());
     }
+
+    public function test_mobile_adoption_submission_immediately_clears_cache_and_notifies_admin_and_staff_bell(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'email_verified_at' => now()]);
+        $staff = User::factory()->create(['role' => 'staff', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create([
+            'role' => 'adopter',
+            'name' => 'Demo Adopter',
+            'email' => 'mobile.adopter@example.com',
+            'email_verified_at' => now(),
+        ]);
+
+        $pet = Pet::create([
+            'name' => 'Mochi',
+            'type' => 'cat',
+            'status' => 'available',
+        ]);
+
+        // Warm notification cache BEFORE submission to verify cache invalidation works automatically
+        $before = $this->actingAs($admin)->get(route('admin.notifications.index'));
+        $before->assertStatus(200);
+        $this->assertSame(0, $before->json('counts.requests'));
+
+        // Submit adoption application via mobile API without manually clearing cache
+        $submitResp = $this->actingAs($adopter, 'sanctum')->postJson('/api/adoption-applications', [
+            'pet_id' => $pet->id,
+            'full_name' => 'Demo Adopter',
+            'email' => 'mobile.adopter@example.com',
+            'phone' => '09170001234',
+            'address' => 'Cagayan de Oro City',
+            'reason' => 'Looking for an indoor cat companion.',
+        ]);
+        $submitResp->assertStatus(201);
+
+        // Admin immediately sees the new adoption request in the notification bell
+        $adminNotifs = $this->actingAs($admin)->get(route('admin.notifications.index'));
+        $adminNotifs->assertStatus(200);
+        $this->assertSame(1, $adminNotifs->json('counts.requests'));
+        $this->assertGreaterThanOrEqual(1, $adminNotifs->json('unread_count'));
+
+        $adminReq = collect($adminNotifs->json('notifications'))->firstWhere('type', 'application_pending');
+        $this->assertNotNull($adminReq);
+        $this->assertSame('request', $adminReq['category']);
+        $this->assertStringContainsString('Mochi', $adminReq['message']);
+
+        // Staff also sees it in the notification bell
+        $staffNotifs = $this->actingAs($staff)->get(route('admin.notifications.index'));
+        $staffNotifs->assertStatus(200);
+        $this->assertSame(1, $staffNotifs->json('counts.requests'));
+        $this->assertGreaterThanOrEqual(1, $staffNotifs->json('unread_count'));
+    }
 }
