@@ -60,6 +60,9 @@ class AuthenticationTest extends TestCase
         $loginPage->assertStatus(200);
         $loginPage->assertSeeText('Sign in');
         $loginPage->assertSeeText('Demo access');
+        $loginPage->assertSeeText('Adopter');
+        $loginPage->assertSeeText('Adopter accounts are tested on the CAWS PetAdopt Mobile App');
+        $loginPage->assertSee('demo-role-adopter', false);
         $loginPage->assertSee('demo.admin@caws.demo', false);
         $loginPage->assertSee('demo.staff@caws.demo', false);
         $loginPage->assertSee('demo.adopter@caws.demo', false);

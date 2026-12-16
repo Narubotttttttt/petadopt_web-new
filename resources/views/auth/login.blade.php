@@ -67,11 +67,37 @@
                                         class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer">
                                     Staff
                                 </button>
+                                <button type="button"
+                                        id="demo-role-adopter"
+                                        onclick="selectDemoRole('adopter')"
+                                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white dark:bg-[#12141C] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/[0.1] hover:border-[#199CA4] cursor-pointer">
+                                    Adopter
+                                </button>
                             </div>
                         </div>
-                        <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                            Demo credentials pre-filled below. Click <strong>Sign In</strong> to enter the portal. Mobile APK demo adopter: <span class="font-mono font-semibold text-slate-800 dark:text-white">demo.adopter@caws.demo</span> / <span class="font-mono font-semibold text-slate-800 dark:text-white">CawsDemo2026!</span>
+                        <p id="demo-web-note" class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                            Demo credentials pre-filled below. Click <strong>Sign In</strong> to enter the web portal.
                         </p>
+                        <div id="demo-adopter-card" class="hidden space-y-2.5 pt-1">
+                            <p class="text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed">
+                                <strong>Mobile App Only:</strong> Adopter accounts are tested on the <strong>CAWS PetAdopt Mobile App</strong> (not the web staff portal). Download the Android APK on the right panel or below, then sign in with these demo credentials:
+                            </p>
+                            <div class="p-2.5 rounded-xl bg-white dark:bg-[#12141C] border border-[#199CA4]/25 space-y-1 text-[11px]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-slate-500 dark:text-slate-400 font-semibold">Email</span>
+                                    <span class="font-mono font-bold text-slate-800 dark:text-white select-all">demo.adopter@caws.demo</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-slate-500 dark:text-slate-400 font-semibold">Password</span>
+                                    <span class="font-mono font-bold text-slate-800 dark:text-white select-all">CawsDemo2026!</span>
+                                </div>
+                            </div>
+                            <a href="{{ route('mobile.download') }}"
+                               class="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#199CA4] hover:bg-[#13787F] text-white font-bold text-xs transition shadow-xs">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                <span>Download Mobile App (APK)</span>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -102,7 +128,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('login') }}" novalidate class="space-y-4">
+                <form id="login-form" method="POST" action="{{ route('login') }}" novalidate class="space-y-4">
                     @csrf
 
                     {{-- USERNAME / EMAIL --}}
@@ -312,6 +338,7 @@
             const signinBtn = document.getElementById('mode-signin-btn');
             const demoBtn = document.getElementById('mode-demo-btn');
             const demoPanel = document.getElementById('demo-access-panel');
+            const loginForm = document.getElementById('login-form');
             const emailInput = document.getElementById('email');
             const passwordInput = document.getElementById('password');
 
@@ -339,6 +366,7 @@
                 signinBtn.setAttribute('aria-selected', 'true');
 
                 demoPanel.classList.add('hidden');
+                if (loginForm) loginForm.classList.remove('hidden');
                 if (emailInput && (emailInput.value === DEMO_ACCOUNTS.admin.email || emailInput.value === DEMO_ACCOUNTS.staff.email)) {
                     emailInput.value = '';
                 }
@@ -349,29 +377,44 @@
         }
 
         function selectDemoRole(role) {
-            activeDemoRole = role === 'staff' ? 'staff' : 'admin';
-            const account = DEMO_ACCOUNTS[activeDemoRole];
+            activeDemoRole = ['admin', 'staff', 'adopter'].includes(role) ? role : 'admin';
             const emailInput = document.getElementById('email');
             const passwordInput = document.getElementById('password');
-            const adminBtn = document.getElementById('demo-role-admin');
-            const staffBtn = document.getElementById('demo-role-staff');
+            const loginForm = document.getElementById('login-form');
+            const webNote = document.getElementById('demo-web-note');
+            const adopterCard = document.getElementById('demo-adopter-card');
 
-            if (emailInput) emailInput.value = account.email;
-            if (passwordInput) passwordInput.value = account.password;
+            const roleButtons = {
+                admin: document.getElementById('demo-role-admin'),
+                staff: document.getElementById('demo-role-staff'),
+                adopter: document.getElementById('demo-role-adopter')
+            };
 
             const roleActive = ['bg-[#199CA4]', 'text-white', 'shadow-2xs', 'font-bold'];
             const roleInactive = ['bg-white', 'dark:bg-[#12141C]', 'text-slate-600', 'dark:text-slate-300', 'border', 'border-slate-200', 'dark:border-white/[0.1]', 'font-semibold'];
 
-            if (activeDemoRole === 'admin') {
-                adminBtn.classList.remove(...roleInactive);
-                adminBtn.classList.add(...roleActive);
-                staffBtn.classList.remove(...roleActive);
-                staffBtn.classList.add(...roleInactive);
+            Object.entries(roleButtons).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === activeDemoRole) {
+                    btn.classList.remove(...roleInactive);
+                    btn.classList.add(...roleActive);
+                } else {
+                    btn.classList.remove(...roleActive);
+                    btn.classList.add(...roleInactive);
+                }
+            });
+
+            if (activeDemoRole === 'adopter') {
+                if (loginForm) loginForm.classList.add('hidden');
+                if (webNote) webNote.classList.add('hidden');
+                if (adopterCard) adopterCard.classList.remove('hidden');
             } else {
-                staffBtn.classList.remove(...roleInactive);
-                staffBtn.classList.add(...roleActive);
-                adminBtn.classList.remove(...roleActive);
-                adminBtn.classList.add(...roleInactive);
+                const account = DEMO_ACCOUNTS[activeDemoRole];
+                if (emailInput) emailInput.value = account.email;
+                if (passwordInput) passwordInput.value = account.password;
+                if (loginForm) loginForm.classList.remove('hidden');
+                if (webNote) webNote.classList.remove('hidden');
+                if (adopterCard) adopterCard.classList.add('hidden');
             }
         }
     </script>
