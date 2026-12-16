@@ -178,4 +178,47 @@ class NotificationTest extends TestCase
         $this->assertSame(1, $staffNotifs->json('counts.requests'));
         $this->assertGreaterThanOrEqual(1, $staffNotifs->json('unread_count'));
     }
+
+    public function test_requests_tab_includes_recent_processed_adoption_requests_and_keeps_pet_passing_under_updates(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'email_verified_at' => now()]);
+        $adopter = User::factory()->create(['role' => 'adopter', 'email_verified_at' => now()]);
+        $pet = Pet::create(['name' => 'Kobe', 'type' => 'dog', 'status' => 'adopted']);
+        $petDeceased = Pet::create(['name' => 'Joju', 'type' => 'dog', 'status' => 'deceased']);
+
+        AdoptionApplication::create([
+            'pet_id' => $pet->id,
+            'applicant_name' => 'Test Account',
+            'applicant_email' => 'test.acc@example.com',
+            'status' => 'approved',
+        ]);
+
+        \App\Models\PetHealthUpdate::create([
+            'pet_id' => $petDeceased->id,
+            'user_id' => $adopter->id,
+            'photo_path' => 'pet-updates/joju.jpg',
+            'health_status' => 'deceased',
+            'notes' => 'Passed away.',
+            'check_in_date' => now()->toDateString(),
+            'status' => 'memorial_recorded',
+            'review_decision' => 'investigation_pending',
+        ]);
+
+        AdminNotificationService::clearCache();
+
+        $res = $this->actingAs($admin)->get(route('admin.notifications.index'));
+        $res->assertStatus(200);
+        $this->assertSame(1, $res->json('counts.requests'));
+        $this->assertSame(1, $res->json('unread_count'));
+
+        $reqItem = collect($res->json('notifications'))->firstWhere('category', 'request');
+        $this->assertNotNull($reqItem);
+        $this->assertSame('Test Account', $reqItem['adopter_name']);
+        $this->assertTrue($reqItem['is_read']);
+
+        $dedicationItem = collect($res->json('notifications'))->firstWhere('type', 'pet_dedication_pending');
+        $this->assertNotNull($dedicationItem);
+        $this->assertSame('checkin', $dedicationItem['category']);
+        $this->assertFalse($dedicationItem['is_read']);
+    }
 }

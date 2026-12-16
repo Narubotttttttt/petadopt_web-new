@@ -108,7 +108,7 @@
                         notifications: @js($notifData['notifications'] ?? []),
                         counts: @js($notifData['counts'] ?? ['all' => 0, 'checkins' => 0, 'overdue' => 0, 'requests' => 0]),
                         showAllEarlier: false,
-                        earlierLimit: 2,
+                        earlierLimit: 5,
 
                         isToday(item) {
                             if (!item) return false;
@@ -528,9 +528,16 @@
 
                         {{-- Dropdown Footer --}}
                         <div class="shrink-0 p-3 border-t border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-[#171923] text-center">
-                            <a href="{{ route('adopters.index') }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:underline">
-                                Open Full Adopter Profiles Directory
-                            </a>
+                            <template x-if="activeTab === 'request'">
+                                <a href="{{ route('adoption-applications.index') }}" class="text-xs font-bold text-[#199CA4] hover:text-[#13787F] dark:text-[#41C1CB] hover:underline">
+                                    Open Adoption Requests Page
+                                </a>
+                            </template>
+                            <template x-if="activeTab !== 'request'">
+                                <a href="{{ route('adopters.index') }}" class="text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:underline">
+                                    Open Full Adopter Profiles Directory
+                                </a>
+                            </template>
                         </div>
 
                     </div>

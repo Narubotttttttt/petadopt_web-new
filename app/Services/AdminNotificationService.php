@@ -24,7 +24,7 @@ class AdminNotificationService
         $readIds     = array_unique(array_merge($sessionRead, $cachedRead));
 
         $notifications = array_map(function ($n) use ($readIds) {
-            $n['is_read'] = in_array($n['id'], $readIds);
+            $n['is_read'] = !empty($n['default_read']) || in_array($n['id'], $readIds);
             return $n;
         }, $rawNotifications);
 
@@ -214,13 +214,23 @@ class AdminNotificationService
             }
         }
 
-        // 2. Pending & Under-Review Adoption Applications
+        // 2. Adoption Applications / Requests (active pending/under_review + recent processed within 30 days)
         $pendingApps = AdoptionApplication::with(['pet', 'user.adoptersProfile'])
             ->whereIn('status', ['pending', 'under_review'])
             ->latest('created_at')
             ->take(15)
             ->get();
-        foreach ($pendingApps as $pApp) {
+
+        $recentProcessedApps = AdoptionApplication::with(['pet', 'user.adoptersProfile'])
+            ->whereNotIn('status', ['pending', 'under_review'])
+            ->where('created_at', '>=', now()->subDays(30))
+            ->latest('created_at')
+            ->take(max(0, 15 - $pendingApps->count()))
+            ->get();
+
+        $requestApps = $pendingApps->concat($recentProcessedApps);
+
+        foreach ($requestApps as $pApp) {
             $petName = $pApp->pet ? ($pApp->pet->name ?: 'Pet no. ' . $pApp->pet_id) : 'Pet no. ' . $pApp->pet_id;
             $id = 'app_' . $pApp->id;
 
@@ -229,8 +239,34 @@ class AdminNotificationService
                 ? strtoupper(mb_substr($applicantParts[0], 0, 1) . mb_substr(end($applicantParts), 0, 1))
                 : strtoupper(mb_substr($pApp->applicant_name, 0, 1));
 
-            $message = "{$pApp->applicant_name} submitted an adoption application for {$petName}.";
-            $statusLabel = $pApp->status === 'under_review' ? 'Under Review' : 'Awaiting Review';
+            $isPendingReq = in_array($pApp->status, ['pending', 'under_review'], true);
+
+            if ($pApp->status === 'pending') {
+                $statusLabel = 'Awaiting Review';
+                $statusType = 'pending_request';
+                $title = 'New Adoption Application';
+                $message = "{$pApp->applicant_name} submitted an adoption application for {$petName}.";
+            } elseif ($pApp->status === 'under_review') {
+                $statusLabel = 'Under Review';
+                $statusType = 'pending_request';
+                $title = 'Adoption Application Under Review';
+                $message = "{$pApp->applicant_name}'s adoption application for {$petName} is under review.";
+            } elseif ($pApp->status === 'approved') {
+                $statusLabel = $pApp->is_finalized ? 'Finalized' : 'Scheduled';
+                $statusType = 'submitted';
+                $title = $pApp->is_finalized ? 'Adoption Finalized' : 'Screening Scheduled';
+                $message = "{$pApp->applicant_name}'s adoption request for {$petName} is {$statusLabel}.";
+            } elseif ($pApp->status === 'returned') {
+                $statusLabel = 'Returned';
+                $statusType = 'overdue';
+                $title = 'Pet Returned to Shelter';
+                $message = "{$pApp->applicant_name}'s adoption record for {$petName} was marked Returned.";
+            } else {
+                $statusLabel = 'Rejected';
+                $statusType = 'pending_first';
+                $title = 'Adoption Request Declined';
+                $message = "{$pApp->applicant_name}'s adoption request for {$petName} was declined.";
+            }
 
             $notifications[] = [
                 'id' => $id,
@@ -241,14 +277,14 @@ class AdminNotificationService
                 'adopter_id_code' => 'APP-' . sprintf('%04d', $pApp->id),
                 'avatar' => $pApp->user?->adoptersProfile?->avatar_url,
                 'initials' => $applicantInitials,
-                'title' => "New Adoption Application",
+                'title' => $title,
                 'message' => $message,
                 'body' => $message,
                 'pets_count' => 1,
                 'pet_details' => [
                     [
                         'pet_name' => $petName,
-                        'status_type' => 'pending_request',
+                        'status_type' => $statusType,
                         'status_label' => $statusLabel,
                         'is_alert' => false,
                         'time' => $pApp->created_at ? $pApp->created_at->diffForHumans() : 'Recently',
@@ -256,6 +292,7 @@ class AdminNotificationService
                 ],
                 'time' => $pApp->created_at ? $pApp->created_at->diffForHumans() : 'Recently',
                 'is_read' => false,
+                'default_read' => !$isPendingReq,
                 'url' => url('/adoption-applications/' . $pApp->id),
                 'action_url' => url('/adoption-applications/' . $pApp->id),
                 'action_hint' => 'Review submitted application & applicant details',
@@ -353,7 +390,7 @@ class AdminNotificationService
 
             $notifications[] = [
                 'id'              => 'dedication_' . $dUpdate->id,
-                'category'        => 'request',
+                'category'        => 'checkin',
                 'severity'        => 'danger',
                 'type'            => 'pet_dedication_pending',
                 'adopter_name'    => $adopterName,
